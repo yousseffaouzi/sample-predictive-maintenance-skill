@@ -1,0 +1,31 @@
+name: PDM03E edge monitoring validation
+on:
+  push:
+    branches: [ci/pdm03e-edge-monitoring-validation]
+permissions:
+  contents: read
+jobs:
+  validation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.9.5"
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libgomp1
+      - run: uv sync --frozen --extra serve
+      - name: Edge monitoring tests
+        run: uv run --frozen --extra serve pytest tests/test_edge_sensor_monitoring.py -ra
+      - name: Full repository suite
+        run: uv run --frozen --extra serve pytest tests/ -ra
+      - name: Candidate diff and syntax checks
+        run: |
+          git diff --check 89f020f258349c5276e0300dfe308b938776e9c3 0228826ebef0d35d3a6a2a1dbaa5989e29116705
+          uv run --frozen --extra serve python -m py_compile pdm/monitoring/edge.py edge_component/main.py edge_component/sensor_sources/base.py edge_component/sensor_sources/csv_replay.py tests/test_edge_sensor_monitoring.py
+      - name: Slim edge dependency smoke
+        run: |
+          uv sync --frozen --no-dev --extra edge
+          uv run --frozen --no-dev --extra edge python -c 'import sys,json; from pdm.monitoring.edge import EdgeSensorMonitor; m=EdgeSensorMonitor(dict(window_samples=4,warmup_samples=2,report_every=1,max_gap_seconds=2,flatlines={"i":{"tolerance":0,"min_consecutive_samples":2}})); assert m.observe({"i":1},0) is None; r=m.observe({"i":1},1); assert r["diagnostics"]["flatlines"][0]["ongoing"]; print(json.dumps(r,allow_nan=False)); assert "autogluon" not in sys.modules; assert "boto3" not in sys.modules'
