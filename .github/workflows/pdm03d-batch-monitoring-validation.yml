@@ -1,0 +1,27 @@
+name: PDM03D batch monitoring validation
+on:
+  push:
+    branches: [ci/pdm03d-batch-monitoring-validation]
+permissions:
+  contents: read
+jobs:
+  validation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.9.5"
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libgomp1
+      - run: uv sync --frozen --extra serve
+      - name: Batch sensor monitoring tests
+        run: uv run --frozen --extra serve pytest tests/test_batch_sensor_monitoring.py -ra
+      - name: Full repository suite
+        run: uv run --frozen --extra serve pytest tests/ -ra
+      - name: Candidate diff and syntax checks
+        run: |
+          git diff --check 89f020f258349c5276e0300dfe308b938776e9c3 5c7d04b2efc0abcfba4fdd65929843049c6eeccb
+          uv run --frozen --extra serve python -m py_compile pdm/deployment/sensor_monitoring.py pdm/deployment/batch.py tests/test_batch_sensor_monitoring.py
