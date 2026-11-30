@@ -1,0 +1,31 @@
+name: PDM03C corrected electronic fault benchmark validation
+on:
+  push:
+    branches: [ci/pdm03c-fault-benchmark-retest]
+permissions:
+  contents: read
+jobs:
+  validation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.9.5"
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libgomp1
+      - run: uv sync --frozen --extra serve
+      - name: Benchmark regression tests
+        run: uv run --frozen --extra serve pytest tests/test_sensor_fault_benchmark.py -ra
+      - name: Execute default synthetic benchmark
+        run: |
+          uv run --frozen --extra serve python -m pdm.benchmarks.sensor_faults --seeds 0 1 2 > "$RUNNER_TEMP/sensor-faults.json"
+          cat "$RUNNER_TEMP/sensor-faults.json"
+      - name: Full repository suite
+        run: uv run --frozen --extra serve pytest tests/ -ra
+      - name: Candidate diff and syntax checks
+        run: |
+          git diff --check 89f020f258349c5276e0300dfe308b938776e9c3 3ff370d1be3ab2ba47f46b74e5ab323b9b07154a
+          uv run --frozen --extra serve python -m py_compile pdm/benchmarks/sensor_faults.py tests/test_sensor_fault_benchmark.py
