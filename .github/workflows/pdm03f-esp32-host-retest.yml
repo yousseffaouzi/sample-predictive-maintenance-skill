@@ -1,0 +1,27 @@
+name: PDM03F corrected ESP32 host qualification
+on:
+  push:
+    branches: [ci/pdm03f-esp32-host-retest]
+permissions:
+  contents: read
+jobs:
+  host-validation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.9.5"
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libgomp1
+      - run: uv sync --frozen --extra serve
+      - name: Capture and replay regression tests
+        run: uv run --frozen --extra serve pytest tests/test_esp32_adc_validation.py -ra
+      - name: Full repository suite
+        run: uv run --frozen --extra serve pytest tests/ -ra
+      - name: Candidate diff and syntax checks
+        run: |
+          git diff --check c6205ca24fb5e800658878ef532c2b7e435b7374 9f2bdbbbb0d60128169dd1ee83c5ef21fd438352
+          uv run --frozen --extra serve python -m py_compile examples/esp32_adc_validation/analyze.py examples/esp32_adc_validation/capture.py tests/test_esp32_adc_validation.py
