@@ -3,14 +3,19 @@
 from dataclasses import asdict
 import io
 import json
-from unittest.mock import Mock
+from pathlib import Path
+import sys
+from unittest.mock import Mock, patch
 
 import pytest
 
-from examples.esp32_adc_validation.analyze import (
-    MODES, Sample, analyze_capture, load_capture, parse_sample,
-)
-from examples.esp32_adc_validation.capture import capture_stream
+# Examples are intentionally outside the installed pdm package. Make the
+# repository root importable only while loading the local example modules.
+with patch.object(sys, "path", [str(Path(__file__).resolve().parents[1]), *sys.path]):
+    from examples.esp32_adc_validation.analyze import (
+        Sample, analyze_capture, load_capture, parse_sample,
+    )
+    from examples.esp32_adc_validation.capture import capture_stream
 
 
 def line(seq, uptime, code):
