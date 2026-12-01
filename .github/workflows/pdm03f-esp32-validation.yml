@@ -1,0 +1,39 @@
+name: PDM03F ESP32 validation kit
+on:
+  push:
+    branches: [ci/pdm03f-esp32-validation]
+permissions:
+  contents: read
+jobs:
+  host-validation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.9.5"
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libgomp1
+      - run: uv sync --frozen --extra serve
+      - name: Capture and replay regression tests
+        run: uv run --frozen --extra serve pytest tests/test_esp32_adc_validation.py -ra
+      - name: Full repository suite
+        run: uv run --frozen --extra serve pytest tests/ -ra
+      - name: Candidate diff and syntax checks
+        run: |
+          git diff --check c6205ca24fb5e800658878ef532c2b7e435b7374 5f015b48d1d0bcfe795ff6e45c0af06f56248909
+          uv run --frozen --extra serve python -m py_compile examples/esp32_adc_validation/analyze.py examples/esp32_adc_validation/capture.py tests/test_esp32_adc_validation.py
+  firmware-compile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: arduino/setup-arduino-cli@v2
+      - name: Install pinned classic ESP32 Arduino core
+        run: |
+          arduino-cli core update-index --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
+          arduino-cli core install esp32:esp32@3.3.0 --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
+      - name: Compile firmware (no board upload)
+        run: arduino-cli compile --fqbn esp32:esp32:esp32 examples/esp32_adc_validation/firmware/adc_capture
