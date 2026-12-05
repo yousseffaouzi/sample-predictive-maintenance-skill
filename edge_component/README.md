@@ -42,6 +42,7 @@ The component uses a pluggable sensor source interface. A source produces sensor
 | Source | `--source` | Description |
 |--------|-----------|-------------|
 | CSV Replay | `csv` | Replays rows from a CSV file at a fixed interval. Loops forever. |
+| MQTT | `mqtt` | Optional loopback broker, local mode only. |
 
 ### Selecting a Source
 
@@ -297,3 +298,37 @@ observational monitoring, not a hardware safety interlock.
 Offline regression tests use synthetic samples and mocked model/publisher
 calls. Actual Greengrass deployment and embedded hardware validation
 remain separate.
+
+## Experimental local MQTT acquisition (PDM-04A)
+
+This local-mode example subscribes to one exact topic representing one device.
+It does not change the Greengrass recipe, cloud permissions, dependency lock,
+or CSV default. Install Paho MQTT v2 separately in a disposable local environment:
+
+```bash
+uv run --with 'paho-mqtt>=2,<3' python edge_component/main.py --local --model-dir ./model --source mqtt --mqtt-topic lab/device1 --interval 1
+```
+
+Start a local MQTT broker bound to loopback only (e.g. Mosquitto) and publish
+nonretained UTF-8 JSON objects on the exact topic, for example:
+
+```bash
+mosquitto_pub -h 127.0.0.1 -t lab/device1 -m '{"adc_code":1234,"motor_current_a":1.5}'
+```
+
+Use the model's feature names. Values must be finite numbers, excluding
+booleans; omit unavailable channels. Missing model feature alignment is
+unchanged. The source rejects duplicate JSON keys, malformed or oversized
+payloads, wildcard subscriptions and retained messages. It uses QoS 0 and
+a one-reading latest-value mailbox; every overwrite, invalid message,
+timeout or connection boundary resets monitoring continuity. A reconnect
+resubscribes automatically. The maximum queued age defaults to ten seconds
+(configurable via --mqtt-max-age). Arrival times are not device acquisition
+timestamps; this is not lossless or hard real-time telemetry. The inference
+interval determines the read timeout, not a rate limit for MQTT. No device
+sequence or end-to-end delivery guarantee is inferred. Never expose this
+unauthenticated example broker to a network.
+
+The local path can enable existing sensor monitoring with
+--sensor-monitoring-config. Actual broker, embedded and Greengrass runtime
+qualification are separate. Automated tests exercise mocked client callbacks.
