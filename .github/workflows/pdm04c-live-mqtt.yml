@@ -1,0 +1,38 @@
+name: PDM04C paired live MQTT benchmark
+on:
+  push:
+    branches: [ci/pdm04c-live-mqtt-benchmark]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  qualification:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.9.5"
+      - name: Verify immutable source candidates
+        run: |
+          git diff --exit-code 7da4d3e1d25efaad6b45f3b42c25c0ff594d046e HEAD -- edge_component tests/test_mqtt_sensor_source.py
+          git diff --exit-code 45738293eb10a1e7947258f76ea4f5ab8a13f4f7 HEAD -- examples/mqtt_telemetry_simulator tests/test_mqtt_telemetry_simulator.py
+      - name: Install broker and runtime libraries
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends mosquitto mosquitto-clients libgomp1
+      - name: Install locked project
+        run: uv sync --frozen --extra serve
+      - name: Combined regression
+        run: uv run --frozen --extra serve pytest tests/ -ra
+      - name: Real MQTT paired diagnostic benchmark
+        run: |
+          set -o pipefail
+          uv run --frozen --extra serve --with paho-mqtt==2.1.0 python scripts/qualify_pdm04c_mqtt.py | tee pdm04c-report.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pdm04c-report
+          path: pdm04c-report.json
+          if-no-files-found: warn
