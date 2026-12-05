@@ -203,6 +203,10 @@ def main():
     parser.add_argument("--model-dir", type=Path, help="Path to model directory")
     parser.add_argument("--source", type=str, default="csv", help="Sensor source type (default: csv)")
     parser.add_argument("--csv-path", type=Path, help="Path to sensor CSV (for csv source)")
+    parser.add_argument("--mqtt-topic", help="Exact local MQTT sensor topic")
+    parser.add_argument("--mqtt-host", default="127.0.0.1", choices=["127.0.0.1", "::1"])
+    parser.add_argument("--mqtt-port", type=int, default=1883)
+    parser.add_argument("--mqtt-max-age", type=float, default=10.0, help="Maximum queued receipt age in seconds")
     parser.add_argument("--interval", type=float, default=60.0, help="Seconds between readings")
     parser.add_argument("--sensor-monitoring-config", type=Path,
                         help="Optional local JSON sensor monitoring configuration")
@@ -240,10 +244,18 @@ def _build_source(source_type: str, args, base: Path) -> SensorSource:
     if source_type == "csv":
         csv_path = args.csv_path or _find_sensor_csv(base / "data")
         return CsvReplaySource(csv_path=csv_path, interval=args.interval)
+    elif source_type == "mqtt":
+        if not args.local:
+            raise ValueError("MQTT acquisition is currently a local-mode example only")
+        if not args.mqtt_topic:
+            raise ValueError("--mqtt-topic is required for MQTT acquisition")
+        from sensor_sources.mqtt_source import MqttSensorSource
+        return MqttSensorSource(topic=args.mqtt_topic, host=args.mqtt_host,
+                                port=args.mqtt_port, max_age_seconds=args.mqtt_max_age)
     else:
         raise ValueError(
             f"Unknown sensor source: {source_type}. "
-            f"Available: csv. See README.md for how to add custom sources."
+            f"Available: csv, mqtt (local only). See README.md for how to add custom sources."
         )
 
 
