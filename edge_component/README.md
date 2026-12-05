@@ -297,3 +297,36 @@ observational monitoring, not a hardware safety interlock.
 Offline regression tests use synthetic samples and mocked model/publisher
 calls. Actual Greengrass deployment and embedded hardware validation
 remain separate.
+
+## Experimental local OPC UA acquisition (PDM-05B)
+
+Optional asyncua 1.1.8 client for a disposable, anonymous IPv4 loopback OPC UA
+server only. It polls explicit Value attributes in one read request. No browse,
+write, method calls, subscriptions, remote connections, credentials or
+security-policy deployment. Node IDs are explicit numeric/string identifiers
+in a nonzero namespace; verify namespace indices with the simulator. A
+multi-node read is not proof of physically synchronized sampling.
+
+Example configuration (`opcua.json`):
+
+```json
+{"endpoint":"opc.tcp://127.0.0.1:4840/pdm/",
+ "nodes":{"supply_voltage_v":"ns=2;s=Voltage","motor_temperature_c":"ns=2;s=Temperature"}}
+```
+
+```bash
+uv run --with asyncua==1.1.8 python edge_component/main.py --local --model-dir ./model --source opcua --opcua-config opcua.json --interval 1
+```
+
+Every value must have Good status and be a finite numeric scalar. Bad,
+Uncertain, missing, array, string or boolean values reject the entire
+snapshot, rather than pretending missing channels were measured. This is
+an intentional transport-quality boundary, not per-channel dropout detection.
+No acquisition timestamp synchronization or source-age guarantee is inferred.
+A fresh local receipt is not necessarily a fresh physical measurement.
+Communication errors, rejected snapshots, timeouts, stale queued data and
+mailbox overwrites reset continuity. The worker reconnects on later polls.
+One latest reading is buffered. No locked dependency, CSV default or
+Greengrass configuration changes. Actual runtime tests remain separate.
+
+Never expose this unauthenticated lab endpoint to a network.
