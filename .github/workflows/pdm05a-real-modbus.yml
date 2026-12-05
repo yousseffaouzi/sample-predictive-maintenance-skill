@@ -1,0 +1,22 @@
+name: PDM05A real loopback Modbus qualification
+on:
+  push:
+    branches: [ci/pdm05a-real-modbus-validation]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  wire:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.9.5"
+      - name: Verify candidate unchanged
+        run: git diff --exit-code 7962f724d254028583b8d6ed65d65cd2d502bb1c HEAD -- edge_component tests
+      - name: Real TCP wire qualification
+        run: uv run --no-project --python 3.12 --with pymodbus==3.11.4 --with pandas==2.3.3 python scripts/qualify_pdm05a_modbus.py
