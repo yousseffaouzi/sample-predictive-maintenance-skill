@@ -1,0 +1,22 @@
+name: PDM04A real loopback MQTT qualification
+on:
+  push:
+    branches: [ci/pdm04a-real-mqtt-validation]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  broker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.9.5"
+      - name: Verify candidate source unchanged
+        run: git diff --exit-code 7da4d3e1d25efaad6b45f3b42c25c0ff594d046e HEAD -- edge_component tests
+      - name: Install local broker
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends mosquitto mosquitto-clients
+      - name: Real broker qualification
+        run: uv run --no-project --python 3.12 --with paho-mqtt==2.1.0 --with pandas==2.3.3 python scripts/qualify_pdm04a_mqtt.py
