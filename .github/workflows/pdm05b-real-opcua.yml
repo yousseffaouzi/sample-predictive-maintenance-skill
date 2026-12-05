@@ -1,0 +1,22 @@
+name: PDM05B real loopback OPC UA qualification
+on:
+  push:
+    branches: [ci/pdm05b-real-opcua-validation]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  wire:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.9.5"
+      - name: Verify candidate unchanged
+        run: git diff --exit-code 9de008af85edc45831ee075cb43eda97a33b3fb7 HEAD -- edge_component tests
+      - name: Real local OPC UA qualification
+        run: uv run --no-project --python 3.12 --with asyncua==1.1.8 --with pandas==2.3.3 python scripts/qualify_pdm05b_opcua.py
