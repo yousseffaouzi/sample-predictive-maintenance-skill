@@ -203,6 +203,7 @@ def main():
     parser.add_argument("--model-dir", type=Path, help="Path to model directory")
     parser.add_argument("--source", type=str, default="csv", help="Sensor source type (default: csv)")
     parser.add_argument("--csv-path", type=Path, help="Path to sensor CSV (for csv source)")
+    parser.add_argument("--opcua-config", type=Path, help="Local OPC UA JSON node map")
     parser.add_argument("--interval", type=float, default=60.0, help="Seconds between readings")
     parser.add_argument("--sensor-monitoring-config", type=Path,
                         help="Optional local JSON sensor monitoring configuration")
@@ -240,10 +241,20 @@ def _build_source(source_type: str, args, base: Path) -> SensorSource:
     if source_type == "csv":
         csv_path = args.csv_path or _find_sensor_csv(base / "data")
         return CsvReplaySource(csv_path=csv_path, interval=args.interval)
+    elif source_type == "opcua":
+        if not args.local or args.opcua_config is None:
+            raise ValueError("OPC UA requires --local and --opcua-config")
+        from sensor_sources.opcua_source import OpcuaSource
+        config = json.loads(args.opcua_config.read_text())
+        if not isinstance(config, dict) or "nodes" not in config:
+            raise ValueError("OPC UA configuration must contain nodes")
+        if "interval" in config:
+            raise ValueError("use --interval for OPC UA polling")
+        return OpcuaSource(interval=args.interval, **config)
     else:
         raise ValueError(
             f"Unknown sensor source: {source_type}. "
-            f"Available: csv. See README.md for how to add custom sources."
+            f"Available: csv, opcua (local only). See README.md for how to add custom sources."
         )
 
 
