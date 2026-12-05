@@ -203,6 +203,7 @@ def main():
     parser.add_argument("--model-dir", type=Path, help="Path to model directory")
     parser.add_argument("--source", type=str, default="csv", help="Sensor source type (default: csv)")
     parser.add_argument("--csv-path", type=Path, help="Path to sensor CSV (for csv source)")
+    parser.add_argument("--modbus-config", type=Path, help="Local read-only Modbus JSON register map")
     parser.add_argument("--interval", type=float, default=60.0, help="Seconds between readings")
     parser.add_argument("--sensor-monitoring-config", type=Path,
                         help="Optional local JSON sensor monitoring configuration")
@@ -240,10 +241,21 @@ def _build_source(source_type: str, args, base: Path) -> SensorSource:
     if source_type == "csv":
         csv_path = args.csv_path or _find_sensor_csv(base / "data")
         return CsvReplaySource(csv_path=csv_path, interval=args.interval)
+    elif source_type == "modbus":
+        if not args.local or args.modbus_config is None:
+            raise ValueError("Modbus requires --local and --modbus-config")
+        from sensor_sources.modbus_tcp import ModbusTcpSource, Register
+        config = json.loads(args.modbus_config.read_text())
+        if not isinstance(config, dict) or "registers" not in config:
+            raise ValueError("Modbus configuration must contain registers")
+        fields = [Register(**field) for field in config.pop("registers")]
+        if "interval" in config:
+            raise ValueError("use --interval for Modbus polling")
+        return ModbusTcpSource(fields, interval=args.interval, **config)
     else:
         raise ValueError(
             f"Unknown sensor source: {source_type}. "
-            f"Available: csv. See README.md for how to add custom sources."
+            f"Available: csv, modbus (local only). See README.md for how to add custom sources."
         )
 
 

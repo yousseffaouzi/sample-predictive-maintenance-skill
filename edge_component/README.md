@@ -297,3 +297,35 @@ observational monitoring, not a hardware safety interlock.
 Offline regression tests use synthetic samples and mocked model/publisher
 calls. Actual Greengrass deployment and embedded hardware validation
 remain separate.
+
+## Experimental local Modbus TCP acquisition (PDM-05A)
+
+This independent example polls a single contiguous block of input registers
+(function code 04) on one simulated device at IPv4 loopback. No write operations,
+remote connections, address discovery, PLC control, deployment or locked
+dependency changes. Use the explicit zero-based protocol address and your
+simulator's register map. Only single-word signed/unsigned 16-bit values with
+linear scaling are supported; no multiword or byte-order guessing.
+
+Example local configuration (`modbus.json`):
+
+```json
+{"host":"127.0.0.1","port":1502,"device_id":1,"address":0,"count":2,
+ "registers":[{"name":"supply_voltage_v","offset":0,"scale":0.01},
+              {"name":"motor_temperature_c","offset":1,"signed":true,"scale":0.1}]}
+```
+
+```bash
+uv run --with pymodbus==3.11.4 python edge_component/main.py --local --model-dir ./model --source modbus --modbus-config modbus.json --interval 1
+```
+
+Run against a disposable local simulator only. One response provides a
+register snapshot, not proof of synchronized physical sampling. Invalid
+responses and communication failures discard the mailbox and reset monitoring
+continuity; they do not invent zero readings. The worker retries connection
+on subsequent polls, without replaying old readings. The mailbox retains
+one latest reading and resets continuity when overwritten. No lossless or
+hard real-time guarantee. The model's existing missing-feature behavior is
+unchanged. Real TCP qualification is separate from mocked regression tests.
+
+API reference: https://pymodbus.readthedocs.io/en/v3.11.4/source/client.html
