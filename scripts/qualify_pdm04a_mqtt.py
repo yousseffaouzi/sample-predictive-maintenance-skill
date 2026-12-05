@@ -32,19 +32,26 @@ def run():
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
     with tempfile.TemporaryDirectory() as directory:
+        # Mosquitto may drop privileges before reading the configuration.
+        Path(directory).chmod(0o755)
         config = Path(directory) / "mosquitto.conf"
         config.write_text(f"listener {port} 127.0.0.1\nallow_anonymous true\npersistence false\n")
+        config.chmod(0o644)
         broker = None
-        source = MqttSensorSource("lab/device1", port=port, max_age_seconds=0.5)
+        source = MqttSensorSource("lab/device1", port=port, max_age_seconds=1.0)
 
         def start_broker():
-            proc = subprocess.Popen(["mosquitto", "-c", str(config)],
-                                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            proc = subprocess.Popen(["mosquitto", "-c", str(config), "-v"])
+            def broker_ready():
+                if proc.poll() is not None:
+                    raise RuntimeError(f"broker exited with status {proc.returncode}")
+                return listening(port)
             try:
-                wait_for(lambda: listening(port), 5)
+                wait_for(broker_ready, 10)
             except BaseException:
-                proc.terminate()
-                proc.wait(timeout=5)
+                if proc.poll() is None:
+                    proc.terminate()
+                    proc.wait(timeout=5)
                 raise
             return proc
 
@@ -95,7 +102,7 @@ def run():
             assert source.read(0) is None
             publish('{"a":5}')
             wait_for(lambda: pending() is not None)
-            time.sleep(0.65)
+            time.sleep(1.2)
             assert source.read(0) is None
             print("PASS malformed and stale payload rejection", flush=True)
 
