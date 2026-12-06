@@ -1,0 +1,44 @@
+name: PDM06C native trained-model live qualification
+on:
+  push:
+    branches: [ci/pdm06c-trained-live-inference]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  trained:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      OMP_NUM_THREADS: "2"
+      OPENBLAS_NUM_THREADS: "2"
+      MKL_NUM_THREADS: "2"
+      AWS_EC2_METADATA_DISABLED: "true"
+      AWS_DEFAULT_REGION: us-east-1
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.9.5"
+      - name: Verify immutable model and source candidate
+        run: git diff --exit-code 772f7630253488c57c920a2b9fe98997b511cfdc HEAD -- pdm edge_component examples tests pyproject.toml uv.lock
+      - name: Install local broker and system libraries
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends mosquitto mosquitto-clients libgomp1
+      - name: Install locked project
+        run: uv sync --frozen --extra serve
+      - name: Train native models and evaluate held-out devices
+        run: uv run --frozen --extra serve python -m examples.industrial_fleet.train_models --output ./pdm06c-models --time-limit 60
+      - name: Actual trained model inference over MQTT
+        run: |
+          set -o pipefail
+          uv run --frozen --extra serve --with paho-mqtt==2.1.0 python scripts/qualify_pdm06c_trained.py --models ./pdm06c-models | tee pdm06c-live-report.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pdm06c-reports
+          path: |
+            pdm06c-models/training-report.json
+            pdm06c-live-report.json
+          if-no-files-found: warn
