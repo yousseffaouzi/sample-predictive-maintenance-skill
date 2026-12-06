@@ -1,0 +1,62 @@
+name: PDM06F integrated local demonstration
+on:
+  push:
+    branches: [ci/pdm06f-integrated-demo-validation]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  demo:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      AWS_EC2_METADATA_DISABLED: "true"
+      OMP_NUM_THREADS: "2"
+      OPENBLAS_NUM_THREADS: "2"
+      MKL_NUM_THREADS: "2"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.9.5"
+      - name: Verify immutable candidate unchanged
+        run: git diff --exit-code f54a1b633a8641fdae54109d3a1e57b0b46298da HEAD -- pdm edge_component examples tests pyproject.toml uv.lock
+      - name: Prepare dependencies
+        run: |
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends mosquitto iproute2 libgomp1
+          uv run --frozen --extra serve --with paho-mqtt==2.1.0 python -c 'import paho.mqtt.client, autogluon.tabular, flask'
+      - name: Run and verify fresh demonstration with external network disabled
+        run: |
+          sudo unshare --net -- bash -c '
+            set -euo pipefail
+            ip link set lo up
+            test "$(ip -o link show | wc -l)" -eq 1
+            exec runuser -u "$1" -- env -i HOME="$2" PATH="$3" AWS_EC2_METADATA_DISABLED=true OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2 MKL_NUM_THREADS=2 UV_OFFLINE=1 "$4" run --offline --frozen --extra serve --with paho-mqtt==2.1.0 bash -c "
+              set -euo pipefail
+              python -m examples.industrial_demo.run run --output ./pdm-demo
+              python -m examples.industrial_demo.run verify --output ./pdm-demo
+              cp ./pdm-demo/live-report.json ./pdm-original.json
+              printf x >> ./pdm-demo/live-report.json
+              if python -m examples.industrial_demo.run verify --output ./pdm-demo; then
+                echo Tamper verification unexpectedly passed >&2
+                exit 1
+              fi
+              mv ./pdm-original.json ./pdm-demo/live-report.json
+              python -m examples.industrial_demo.run verify --output ./pdm-demo
+              echo PASS_INTEGRATED_DEMO_AND_TAMPER_GATE
+            "
+          ' -- "$(id -un)" "$HOME" "$PATH" "$(command -v uv)"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pdm06f-integrated-demo-evidence
+          path: |
+            pdm-demo/demo-manifest.json
+            pdm-demo/live-report.json
+            pdm-demo/native-health.json
+            pdm-demo/device_sensors.csv
+            pdm-demo/models/training-report.json
+            pdm-demo/packages/*/manifest.json
+          if-no-files-found: warn
