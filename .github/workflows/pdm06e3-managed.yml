@@ -74,7 +74,7 @@ jobs:
               ip link set lo up
               test "$(ip -o link show | wc -l)" -eq 1
               exec runuser -u "$1" -- env -i HOME="$2" PATH="$3" JAVA_HOME="$4" PDM_NUCLEUS_FIXTURE="$5" AWS_EC2_METADATA_DISABLED=true AWS_REGION=us-east-1 AWS_IOT_THING_NAME=pdm-nucleus-fixture PIP_NO_INDEX=1 timeout 300 java -cp "$6" PdmManagedDeployment "$7"
-            ' -- "$(id -un)" "$HOME" "$PATH" "$JAVA_HOME" "$GITHUB_WORKSPACE/pdm06e2-fixture" "$GITHUB_WORKSPACE/nucleus-test-classes:$NUCLEUS_JAR:$GITHUB_WORKSPACE/nucleus-test-libs/*" "$model" | tee "nucleus-evidence/$model.log"
+            ' -- "$(id -un)" "$HOME" "$PATH" "$JAVA_HOME" "$GITHUB_WORKSPACE/pdm06e2-fixture" "$GITHUB_WORKSPACE/nucleus-test-classes:$NUCLEUS_JAR:$GITHUB_WORKSPACE/nucleus-test-libs/*" "$model" 2>&1 | tee "nucleus-evidence/$model.log"
             grep -q "PASS MANAGED_LOCAL_DEPLOYMENT formulation=$model parity=" "nucleus-evidence/$model.log"
           done
       - uses: actions/upload-artifact@v4
@@ -84,6 +84,7 @@ jobs:
           path: |
             nucleus-evidence/
             pdm06e2-fixture/*/*.log
+            pdm06e2-fixture/*/managed-health.json
             pdm06e2-fixture/*/package/manifest.json
             pdm06e2-models/training-report.json
           if-no-files-found: warn

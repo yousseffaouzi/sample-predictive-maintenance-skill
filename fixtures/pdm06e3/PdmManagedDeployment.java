@@ -6,6 +6,9 @@ import com.aws.greengrass.deployment.DeploymentStatusKeeper;
 import com.aws.greengrass.deployment.model.Deployment;
 import com.aws.greengrass.deployment.model.LocalOverrideRequest;
 import com.aws.greengrass.lifecyclemanager.Kernel;
+import com.aws.greengrass.logging.impl.LogManager;
+import com.aws.greengrass.logging.impl.config.LogStore;
+import com.aws.greengrass.logging.impl.config.LogFormat;
 import com.aws.greengrass.lifecyclemanager.GreengrassService;
 import com.aws.greengrass.mqttclient.MqttClient;
 import com.aws.greengrass.mqttclient.v5.Publish;
@@ -115,7 +118,8 @@ public class PdmManagedDeployment {
             kernel.parseArgs("--root",root.toString(),"--component-default-user",System.getProperty("user.name"));
             Map<String,Object> init=JSON.readValue(
                 "{\"system\":{\"thingName\":\"pdm-nucleus-fixture\"},\"services\":{\"main\":{\"dependencies\":[\"aws.greengrass.Nucleus\"]},"
-                +"\"aws.greengrass.Nucleus\":{\"configuration\":{\"deploymentPollingFrequencySeconds\":1}}}}",Map.class);
+                +"\"aws.greengrass.Nucleus\":{\"configuration\":{\"deploymentPollingFrequencySeconds\":1,"
+                +"\"logging\":{\"outputType\":\"FILE\",\"format\":\"JSON\",\"level\":\"INFO\",\"fileSizeKB\":10240,\"totalLogsSizeKB\":51200}}}}}",Map.class);
             kernel.getContext().runOnPublishQueueAndWait(
                 () -> kernel.getConfig().mergeMap(System.currentTimeMillis(),init));
             kernel.getContext().waitForPublishQueueToClear();
@@ -131,6 +135,8 @@ public class PdmManagedDeployment {
             kernel.launch();
             assertFalse(deviceConfig.isDeviceConfiguredToTalkToCloud(),"Nucleus must remain offline");
             assertTrue(ready.await(30,TimeUnit.SECONDS),"DeploymentService not running");
+            assertEquals(LogStore.FILE,LogManager.getRootLogConfiguration().getStore(),"native file logging required");
+            assertEquals(LogFormat.JSON,LogManager.getRootLogConfiguration().getFormat(),"native JSON logging required");
             kernel.getContext().get(DeploymentStatusKeeper.class).registerDeploymentStatusConsumer(
                 Deployment.DeploymentType.LOCAL,status->{
                     String id=String.valueOf(status.get(DEPLOYMENT_ID_KEY_NAME));
@@ -148,7 +154,9 @@ public class PdmManagedDeployment {
                 .artifactsDirectoryPath(local.resolve("artifacts").toString()).build(),waits);
             GreengrassService service=kernel.locate(NAME);
             waitState(service,State.RUNNING);
-            Path componentLog=root.resolve("logs").resolve(NAME+".log");
+            assertNotNull(LogManager.getLogConfigurations().get(NAME),"native component logger missing");
+            Path componentLog=Paths.get(LogManager.getLogConfigurations().get(NAME).getStoreName()).toAbsolutePath();
+            assertTrue(componentLog.normalize().startsWith(root.toAbsolutePath()),"component log outside disposable root");
             int total=0;
             for(int cycle=0;cycle<2;cycle++) {
                 for(int i=0;i<16;i++) {
@@ -167,14 +175,31 @@ public class PdmManagedDeployment {
                 }
             }
             assertTrue(Files.exists(componentLog),"managed component log missing");
-            String log=new String(Files.readAllBytes(componentLog),StandardCharsets.UTF_8);
-            assertTrue(log.contains("IPC initialized — publishing to: "+topic),"configuration retrieval missing");
-            assertTrue(log.contains("CsvReplaySource loaded 16 rows"),"artifact data load missing");
-            int health=0;
-            // Nucleus wraps component stdout/stderr in log records; use the
-            // native message marker, and validate identities via prediction payloads.
-            for(String line:log.split("\\R")) if(line.contains("Sensor health: ")) health++;
+            int health=0, starts=0, csvLoads=0, stops=0;
+            List<JsonNode> reports=new ArrayList<>();
+            for(String line:Files.readAllLines(componentLog,StandardCharsets.UTF_8)) {
+                if(line.trim().isEmpty()) continue;
+                JsonNode event=JSON.readTree(line);
+                String message=event.path("message").asText();
+                if(message.contains("IPC initialized — publishing to: "+topic)) starts++;
+                if(message.contains("CsvReplaySource loaded 16 rows")) csvLoads++;
+                if(message.contains("Inference loop stopped")) stops++;
+                int marker=message.indexOf("Sensor health: ");
+                if(marker>=0) {
+                    JsonNode report=JSON.readTree(message.substring(marker+"Sensor health: ".length()));
+                    assertEquals("pdm-nucleus-fixture",report.path("device_id").asText());
+                    assertEquals(1,report.path("schema_version").asInt());
+                    assertTrue(report.path("diagnostics").isObject());
+                    assertEquals(6,report.path("diagnostics").size());
+                    reports.add(report);
+                    health++;
+                }
+            }
+            assertEquals(2,starts,"expected configuration retrieval per start");
+            assertEquals(2,csvLoads,"expected CSV load per start");
+            assertEquals(2,stops,"expected graceful shutdown per cycle");
             assertTrue(health>=24,"missing native health logs");
+            JSON.writeValue(directory.resolve("managed-health.json").toFile(),reports);
             deploy(kernel,LocalOverrideRequest.builder().requestId("pdm-remove-"+kind)
                 .requestTimestamp(System.currentTimeMillis()).componentsToRemove(Collections.singletonList(NAME))
                 .build(),waits);
@@ -185,11 +210,13 @@ public class PdmManagedDeployment {
                 " parity="+total+" health="+health+" install=1 restart=1 removal=1");
         } finally {
             kernel.shutdown();
-            Path logs=root.resolve("logs");
-            Path componentLog=logs.resolve(NAME+".log");
-            if(Files.isRegularFile(componentLog)) Files.copy(componentLog,directory.resolve("managed-component.log"));
-            Path nucleusLog=logs.resolve("greengrass.log");
-            if(Files.isRegularFile(nucleusLog)) Files.copy(nucleusLog,directory.resolve("managed-nucleus.log"));
+            Path logs=LogManager.getRootLogConfiguration().getStoreDirectory().toAbsolutePath();
+            if(logs.normalize().startsWith(root.toAbsolutePath()) && Files.isDirectory(logs)) {
+                Path componentLog=logs.resolve(NAME+".log");
+                if(Files.isRegularFile(componentLog)) Files.copy(componentLog,directory.resolve("managed-component.log"));
+                Path nucleusLog=logs.resolve("greengrass.log");
+                if(Files.isRegularFile(nucleusLog)) Files.copy(nucleusLog,directory.resolve("managed-nucleus.log"));
+            }
         }
     }
 }

@@ -36,3 +36,16 @@ in the native configuration and assert the device is not configured to
 talk to the cloud before and after kernel launch. No credentials, endpoints
 or certificates supplied. Keep the original identity parity assertion.
 Preserve component logs even on failure. Product source unchanged.
+
+## Native logging correction
+Run 47602750152 passed the identity gate and both Isolation Forest
+prediction/stop cycles but failed because the component log did not exist.
+Upstream LogManagerHelper only writes a component file when the log store
+is FILE; the embedded Kernel integration defaults can use CONSOLE.
+Explicitly configure Nucleus logging.outputType=FILE, format=JSON, INFO,
+large enough file limits, and assert the effective logger settings. Read
+its actual component store name and require it to be within the disposable
+root. Decode the native JSON log message and health report; verify schema,
+identity, diagnostic families and >=24 reports, plus two configuration
+reads, CSV loads and graceful stop messages. Preserve the original log and
+parsed report. No product changes or relaxed acceptance checks.
