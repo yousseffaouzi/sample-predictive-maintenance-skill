@@ -1,0 +1,39 @@
+name: PDM05C multi-protocol industrial benchmark
+on:
+  push:
+    branches: [ci/pdm05c-multiprotocol-benchmark]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.9.5"
+      - name: Verify immutable acquisition and simulator modules
+        run: |
+          git diff --exit-code dc45de1d7395b2618357827fac2d764f797aa8ec HEAD -- edge_component/main.py edge_component/sensor_sources/mqtt_source.py examples/mqtt_telemetry_simulator tests/test_mqtt_sensor_source.py tests/test_mqtt_telemetry_simulator.py scripts/qualify_pdm04c_mqtt.py
+          git diff --exit-code 7962f724d254028583b8d6ed65d65cd2d502bb1c HEAD -- edge_component/sensor_sources/modbus_tcp.py tests/test_modbus_tcp_source.py
+          git diff --exit-code 9de008af85edc45831ee075cb43eda97a33b3fb7 HEAD -- edge_component/sensor_sources/opcua_source.py tests/test_opcua_source.py
+      - name: Install broker and system libraries
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends mosquitto mosquitto-clients libgomp1
+      - name: Install locked project
+        run: uv sync --frozen --extra serve
+      - name: Combined regression
+        run: uv run --frozen --extra serve pytest tests/ -ra
+      - name: Real multi-protocol benchmark
+        run: |
+          set -o pipefail
+          uv run --frozen --extra serve --with paho-mqtt==2.1.0 --with pymodbus==3.11.4 --with asyncua==1.1.8 python scripts/qualify_pdm05c_protocols.py | tee pdm05c-report.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pdm05c-report
+          path: pdm05c-report.json
+          if-no-files-found: warn
