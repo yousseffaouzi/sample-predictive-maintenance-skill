@@ -1,0 +1,47 @@
+name: PDM06E1 offline edge artifact and lifecycle preflight
+on:
+  push:
+    branches: [ci/pdm06e-edge-package-validation]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  preflight:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      AWS_EC2_METADATA_DISABLED: "true"
+      OMP_NUM_THREADS: "2"
+      OPENBLAS_NUM_THREADS: "2"
+      MKL_NUM_THREADS: "2"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.9.5"
+      - name: Verify candidate unchanged
+        run: git diff --exit-code 7c0c8b1da7338fa7a44069a7abf879759299923c HEAD -- pdm edge_component examples tests pyproject.toml uv.lock
+      - name: Install native system libraries
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libgomp1
+      - name: Install locked training environment
+        run: uv sync --frozen --extra serve
+      - name: Train trusted local model artifacts
+        run: uv run --frozen --extra serve python -m examples.industrial_fleet.train_models --output ./pdm06e-models --time-limit 60
+      - name: Qualify extracted artifact and lifecycle with mocked IPC
+        run: uv run --frozen --extra serve python scripts/qualify_pdm06e_preflight.py --models ./pdm06e-models --output ./pdm06e-evidence
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pdm06e-preflight-evidence
+          path: |
+            pdm06e-evidence/preflight-report.json
+            pdm06e-evidence/*/*.log
+            pdm06e-evidence/*/*.jsonl
+            pdm06e-evidence/*/package/manifest.json
+            pdm06e-models/training-report.json
+          if-no-files-found: warn
