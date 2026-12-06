@@ -31,19 +31,20 @@ Manifests:
       install:
         Timeout: 600
         Script: |
+          set -e
           VENV="/home/ggc_user/.venv"
-          PY_REQ="$(cat {artifacts:decompressedPath}/pdm-inference/python-version.txt)"
+          PY_REQ="$(cat "{artifacts:decompressedPath}/pdm-inference/python-version.txt")"
           if [ ! -d "$VENV" ]; then
             "python$PY_REQ" -m venv "$VENV"
           fi
           # AutoGluon only loads models saved by the same Python minor version.
           "$VENV/bin/python" -c "import sys; v='%d.%d' % sys.version_info[:2]; sys.exit(0 if v == '$PY_REQ' else 'venv Python ' + v + ' != training Python $PY_REQ: recreate $VENV with python$PY_REQ')"
           # Locked, hashed requirements exported by scripts/deploy_edge.sh
-          "$VENV/bin/pip" install --quiet -r {artifacts:decompressedPath}/pdm-inference/requirements.txt
+          "$VENV/bin/pip" install --quiet -r "{artifacts:decompressedPath}/pdm-inference/requirements.txt"
       run:
         Script: |
           COMPONENT_DIR="{artifacts:decompressedPath}/pdm-inference"
-          COMPONENT_DIR="$COMPONENT_DIR" /home/ggc_user/.venv/bin/python "$COMPONENT_DIR/main.py" \
+          COMPONENT_DIR="$COMPONENT_DIR" exec /home/ggc_user/.venv/bin/python "$COMPONENT_DIR/main.py" \
             --model-dir "$COMPONENT_DIR/model" \
             --source "{configuration:/SensorSource}" \
             --csv-path "$COMPONENT_DIR/data/device_sensors.csv" \
