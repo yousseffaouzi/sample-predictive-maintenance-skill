@@ -1,0 +1,70 @@
+name: PDM06E2 real Nucleus IPC integration qualification
+on:
+  push:
+    branches: [ci/pdm06e2-real-nucleus-ipc]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  nucleus:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 65
+    env:
+      AWS_EC2_METADATA_DISABLED: "true"
+      AWS_REGION: us-east-1
+      OMP_NUM_THREADS: "2"
+      OPENBLAS_NUM_THREADS: "2"
+      MKL_NUM_THREADS: "2"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.9.5"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "8"
+      - name: Verify qualified product candidate unchanged
+        run: git diff --exit-code 7c0c8b1da7338fa7a44069a7abf879759299923c HEAD -- pdm edge_component examples tests pyproject.toml uv.lock
+      - name: Install system libraries
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libgomp1 iproute2
+      - name: Prepare actual model packages and isolated Python environments
+        run: |
+          uv sync --frozen --extra serve
+          uv run --frozen --extra serve python -m examples.industrial_fleet.train_models --output ./pdm06e2-models --time-limit 60
+          uv run --frozen --extra serve python scripts/prepare_pdm06e2_nucleus.py --models ./pdm06e2-models --output ./pdm06e2-fixture
+      - name: Check out pinned public Nucleus source
+        run: |
+          git clone --depth 1 --branch v2.16.1 https://github.com/aws-greengrass/aws-greengrass-nucleus.git nucleus-src
+          test "$(git -C nucleus-src rev-parse HEAD)" = "6d85c4ef51c895eae9a4fcbd8a199a8d74a7c684"
+          cp fixtures/pdm06e2/PdmNucleusIPCTest.java nucleus-src/src/integrationtests/java/com/aws/greengrass/integrationtests/ipc/
+      - name: Compile integration fixture and resolve Maven dependencies
+        working-directory: nucleus-src
+        run: |
+          mvn -B -ntp -DskipTests test-compile
+          mvn -B -ntp -DskipTests dependency:go-offline
+          mvn -B -ntp dependency:get -Dartifact=org.apache.maven.surefire:surefire-junit-platform:3.0.0-M7
+      - name: Execute real Nucleus IPC tests with external network disabled
+        working-directory: nucleus-src
+        run: |
+          sudo unshare --net -- bash -c '
+            set -euo pipefail
+            ip link set lo up
+            test "$(ip -o link show | wc -l)" -eq 1
+            exec runuser -u "$1" -- env -i HOME="$2" PATH="$3" JAVA_HOME="$4" PDM_NUCLEUS_FIXTURE="$5" AWS_EC2_METADATA_DISABLED=true AWS_REGION=us-east-1 mvn -o -B -ntp surefire:test@integration-tests -DskipTests=false -Dtest=PdmNucleusIPCTest -Dsurefire.argLine=
+          ' -- "$(id -un)" "$HOME" "$PATH" "$JAVA_HOME" "$GITHUB_WORKSPACE/pdm06e2-fixture"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pdm06e2-nucleus-evidence
+          path: |
+            nucleus-src/target/surefire-reports/
+            pdm06e2-fixture/*/*.log
+            pdm06e2-fixture/*/package/manifest.json
+            pdm06e2-models/training-report.json
+          if-no-files-found: warn
