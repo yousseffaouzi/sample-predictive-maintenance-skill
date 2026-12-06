@@ -1,0 +1,88 @@
+name: PDM06E2 released Nucleus IPC qualification
+on:
+  push:
+    branches: [ci/pdm06e2-released-nucleus-ipc]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  nucleus:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      AWS_EC2_METADATA_DISABLED: "true"
+      AWS_REGION: us-east-1
+      OMP_NUM_THREADS: "2"
+      OPENBLAS_NUM_THREADS: "2"
+      MKL_NUM_THREADS: "2"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.9.5"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "8"
+      - name: Verify qualified product and preparation fixture unchanged
+        run: |
+          git diff --exit-code 7c0c8b1da7338fa7a44069a7abf879759299923c HEAD -- pdm edge_component examples tests pyproject.toml uv.lock
+          git diff --exit-code 5f2746ad4134cb48f375a53c71511b3d47e6bf3d HEAD -- scripts/prepare_pdm06e2_nucleus.py fixtures/pdm06e2/PdmNucleusIPCTest.java
+      - name: Download official released runtime and pinned test libraries
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p nucleus-release nucleus-test-libs nucleus-evidence nucleus-test-classes
+          curl --fail --show-error --silent --location --retry 3 --connect-timeout 15 --max-time 180 https://d2s8p88vqu9w66.cloudfront.net/releases/greengrass-2.16.1.zip -o nucleus-release/greengrass-2.16.1.zip
+          unzip -q nucleus-release/greengrass-2.16.1.zip -d nucleus-release/runtime
+          mapfile -t jars < <(find nucleus-release/runtime -type f -name Greengrass.jar)
+          test "${#jars[@]}" -eq 1
+          jarfile="$(realpath "${jars[0]}")"
+          java -jar "$jarfile" --version | tee nucleus-evidence/version.txt
+          grep -Eq '(^|[^0-9.])2\.16\.1([^0-9.]|$)' nucleus-evidence/version.txt
+          jar tf "$jarfile" > nucleus-evidence/jar-entries.txt
+          grep -Fxq 'com/aws/greengrass/lifecyclemanager/Kernel.class' nucleus-evidence/jar-entries.txt
+          grep -Fxq 'com/aws/greengrass/mqttclient/MqttClient.class' nucleus-evidence/jar-entries.txt
+          for artifact in             org/mockito/mockito-core/4.4.0/mockito-core-4.4.0.jar             net/bytebuddy/byte-buddy/1.12.8/byte-buddy-1.12.8.jar             net/bytebuddy/byte-buddy-agent/1.12.8/byte-buddy-agent-1.12.8.jar             org/objenesis/objenesis/3.2/objenesis-3.2.jar             org/junit/platform/junit-platform-console-standalone/1.8.2/junit-platform-console-standalone-1.8.2.jar
+          do
+            curl --fail --show-error --silent --location --retry 3 --connect-timeout 15 --max-time 120 "https://repo.maven.apache.org/maven2/$artifact" -o "nucleus-test-libs/${artifact##*/}"
+          done
+          sha256sum nucleus-release/greengrass-2.16.1.zip "$jarfile" nucleus-test-libs/*.jar > nucleus-evidence/download-sha256.txt
+          echo "NUCLEUS_JAR=$jarfile" >> "$GITHUB_ENV"
+      - name: Compile standalone test against released binary
+        run: javac -cp "$NUCLEUS_JAR:nucleus-test-libs/*" -d nucleus-test-classes fixtures/pdm06e2/PdmReleasedNucleusIPC.java
+      - name: Install system libraries
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libgomp1 iproute2
+      - name: Prepare actual trained model packages
+        run: |
+          uv sync --frozen --extra serve
+          uv run --frozen --extra serve python -m examples.industrial_fleet.train_models --output ./pdm06e2-models --time-limit 60
+          uv run --frozen --extra serve python scripts/prepare_pdm06e2_nucleus.py --models ./pdm06e2-models --output ./pdm06e2-fixture
+      - name: Run real isolated IPC and authorization tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          for model in anomaly_detection multilabel; do
+            sudo unshare --net -- bash -c '
+              set -euo pipefail
+              ip link set lo up
+              test "$(ip -o link show | wc -l)" -eq 1
+              exec runuser -u "$1" -- env -i HOME="$2" PATH="$3" JAVA_HOME="$4" PDM_NUCLEUS_FIXTURE="$5" AWS_EC2_METADATA_DISABLED=true AWS_REGION=us-east-1 timeout 180 java -cp "$6" PdmReleasedNucleusIPC "$7"
+            ' -- "$(id -un)" "$HOME" "$PATH" "$JAVA_HOME" "$GITHUB_WORKSPACE/pdm06e2-fixture" "$GITHUB_WORKSPACE/nucleus-test-classes:$NUCLEUS_JAR:$GITHUB_WORKSPACE/nucleus-test-libs/*" "$model" | tee "nucleus-evidence/$model.log"
+            grep -q "PASS REAL_NUCLEUS_IPC formulation=$model parity=16" "nucleus-evidence/$model.log"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pdm06e2-released-nucleus-evidence
+          path: |
+            nucleus-evidence/
+            pdm06e2-fixture/*/*.log
+            pdm06e2-fixture/*/package/manifest.json
+            pdm06e2-models/training-report.json
+          if-no-files-found: warn
