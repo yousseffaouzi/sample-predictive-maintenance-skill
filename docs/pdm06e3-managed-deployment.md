@@ -26,3 +26,13 @@ or credentials. Network namespace only loopback; no isolation relaxation.
 Actual AWS IoT delivery, cloud deployment and production permissions remain
 unqualified. The full recipe uses CSV; live protocols remain local-only.
 All planned counts are targets until the workflow succeeds.
+
+## Fixture correction
+Run 47600666885 deployed the Isolation Forest component successfully but
+its first captured prediction had an empty device_id. Nucleus obtains the
+AWS_IOT_THING_NAME process environment from system.thingName, overriding
+the inherited launcher environment. Set the disposable system identity
+in the native configuration and assert the device is not configured to
+talk to the cloud before and after kernel launch. No credentials, endpoints
+or certificates supplied. Keep the original identity parity assertion.
+Preserve component logs even on failure. Product source unchanged.

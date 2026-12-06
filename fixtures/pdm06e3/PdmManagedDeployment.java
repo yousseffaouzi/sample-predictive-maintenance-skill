@@ -1,6 +1,7 @@
 /* Test-only local deployment against the official released Nucleus. */
 import com.aws.greengrass.dependency.State;
 import com.aws.greengrass.deployment.DeploymentQueue;
+import com.aws.greengrass.deployment.DeviceConfiguration;
 import com.aws.greengrass.deployment.DeploymentStatusKeeper;
 import com.aws.greengrass.deployment.model.Deployment;
 import com.aws.greengrass.deployment.model.LocalOverrideRequest;
@@ -113,17 +114,22 @@ public class PdmManagedDeployment {
         try {
             kernel.parseArgs("--root",root.toString(),"--component-default-user",System.getProperty("user.name"));
             Map<String,Object> init=JSON.readValue(
-                "{\"services\":{\"main\":{\"dependencies\":[\"aws.greengrass.Nucleus\"]},"
+                "{\"system\":{\"thingName\":\"pdm-nucleus-fixture\"},\"services\":{\"main\":{\"dependencies\":[\"aws.greengrass.Nucleus\"]},"
                 +"\"aws.greengrass.Nucleus\":{\"configuration\":{\"deploymentPollingFrequencySeconds\":1}}}}",Map.class);
             kernel.getContext().runOnPublishQueueAndWait(
                 () -> kernel.getConfig().mergeMap(System.currentTimeMillis(),init));
             kernel.getContext().waitForPublishQueueToClear();
+            DeviceConfiguration deviceConfig=kernel.getContext().get(DeviceConfiguration.class);
+            assertEquals("pdm-nucleus-fixture",Coerce.toString(deviceConfig.getThingName()),
+                "Nucleus must own the fixture identity");
+            assertFalse(deviceConfig.isDeviceConfiguredToTalkToCloud(),"fixture must remain offline");
             CountDownLatch ready=new CountDownLatch(1);
             kernel.getContext().addGlobalStateChangeListener((service,oldState,newState)->{
                 if("DeploymentService".equals(service.getName())&&State.RUNNING.equals(newState)) ready.countDown();
             });
             kernel.getContext().put(MqttClient.class,mqtt);
             kernel.launch();
+            assertFalse(deviceConfig.isDeviceConfiguredToTalkToCloud(),"Nucleus must remain offline");
             assertTrue(ready.await(30,TimeUnit.SECONDS),"DeploymentService not running");
             kernel.getContext().get(DeploymentStatusKeeper.class).registerDeploymentStatusConsumer(
                 Deployment.DeploymentType.LOCAL,status->{
@@ -162,7 +168,6 @@ public class PdmManagedDeployment {
             }
             assertTrue(Files.exists(componentLog),"managed component log missing");
             String log=new String(Files.readAllBytes(componentLog),StandardCharsets.UTF_8);
-            Files.copy(componentLog,directory.resolve("managed-component.log"));
             assertTrue(log.contains("IPC initialized — publishing to: "+topic),"configuration retrieval missing");
             assertTrue(log.contains("CsvReplaySource loaded 16 rows"),"artifact data load missing");
             int health=0;
@@ -181,6 +186,8 @@ public class PdmManagedDeployment {
         } finally {
             kernel.shutdown();
             Path logs=root.resolve("logs");
+            Path componentLog=logs.resolve(NAME+".log");
+            if(Files.isRegularFile(componentLog)) Files.copy(componentLog,directory.resolve("managed-component.log"));
             Path nucleusLog=logs.resolve("greengrass.log");
             if(Files.isRegularFile(nucleusLog)) Files.copy(nucleusLog,directory.resolve("managed-nucleus.log"));
         }
