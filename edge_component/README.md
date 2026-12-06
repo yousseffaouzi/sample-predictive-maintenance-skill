@@ -42,6 +42,9 @@ The component uses a pluggable sensor source interface. A source produces sensor
 | Source | `--source` | Description |
 |--------|-----------|-------------|
 | CSV Replay | `csv` | Replays rows from a CSV file at a fixed interval. Loops forever. |
+| MQTT | `mqtt` | Local loopback broker, numeric JSON, exact topic. |
+| Modbus TCP | `modbus` | Local read-only FC04 input register block. |
+| OPC UA | `opcua` | Local read-only explicit node map, Good quality only. |
 
 ### Selecting a Source
 
@@ -50,7 +53,7 @@ The component uses a pluggable sensor source interface. A source produces sensor
 python main.py --local --model-dir ./model --source csv --csv-path ./data/sensors.csv --interval 30
 ```
 
-On Greengrass, the source type and parameters come from the component configuration in `recipe.yaml`.
+On Greengrass, the existing CSV configuration in `recipe.yaml` is unchanged. The new live protocols require explicit local mode.
 
 ---
 
@@ -61,11 +64,11 @@ To connect the component to a real sensor (OPC-UA, MQTT, Modbus, serial, REST AP
 ### Step 1: Create a new file in `sensor_sources/`
 
 ```python
-# sensor_sources/opcua_source.py
+# sensor_sources/custom_source.py
 from sensor_sources.base import SensorSource
 
 
-class OpcuaSource(SensorSource):
+class ExampleCustomSource(SensorSource):
     """Reads sensor values from an OPC-UA server."""
 
     def __init__(self, endpoint: str, node_ids: list[str], interval: float = 1.0):
@@ -76,7 +79,7 @@ class OpcuaSource(SensorSource):
 
     @property
     def name(self) -> str:
-        return "opcua"
+        return "custom"
 
     def start(self) -> None:
         from opcua import Client
@@ -102,9 +105,9 @@ class OpcuaSource(SensorSource):
 ```python
 from sensor_sources.base import SensorSource
 from sensor_sources.csv_replay import CsvReplaySource
-from sensor_sources.opcua_source import OpcuaSource  # add this
+from sensor_sources.opcua_source import ExampleCustomSource  # add this
 
-__all__ = ["SensorSource", "CsvReplaySource", "OpcuaSource"]
+__all__ = ["SensorSource", "CsvReplaySource", "ExampleCustomSource"]
 ```
 
 ### Step 3: Add it to `main.py`'s `_build_source()`
@@ -114,8 +117,8 @@ def _build_source(source_type: str, args, base: Path) -> SensorSource:
     if source_type == "csv":
         csv_path = args.csv_path or _find_sensor_csv(base / "data")
         return CsvReplaySource(csv_path=csv_path, interval=args.interval)
-    elif source_type == "opcua":
-        return OpcuaSource(
+    elif source_type == "custom":
+        return ExampleCustomSource(
             endpoint=args.opcua_endpoint,
             node_ids=args.opcua_nodes,
             interval=args.interval,
@@ -179,7 +182,7 @@ class SensorSource(ABC):
 | Use case | Source | Notes |
 |----------|--------|-------|
 | Demo/testing | `CsvReplaySource` | Replays a CSV file in a loop |
-| Industrial equipment | OPC-UA client | See `opcua_source.py` example above |
+| Industrial equipment | OPC-UA client | Use the built-in `opcua` source in local mode |
 | MQTT broker | Local MQTT subscriber | Subscribe to sensor topic, buffer last reading |
 | Modbus RTU/TCP | Modbus client | Poll register addresses at interval |
 | REST API | HTTP polling | GET endpoint, parse JSON response |
@@ -297,3 +300,60 @@ observational monitoring, not a hardware safety interlock.
 Offline regression tests use synthetic samples and mocked model/publisher
 calls. Actual Greengrass deployment and embedded hardware validation
 remain separate.
+
+## Unified local live acquisition (PDM-06A)
+
+Run from the repository root with a trained model whose metadata feature names
+match the selected source. Use one protocol and one device per process.
+CSV is still the default; its previous command line and Greengrass recipe
+are unchanged. The live protocols require --local and one explicit
+--source-config JSON file. Optional libraries are installed in ephemeral
+uv environments, not added to the locked project.
+
+### MQTT (mqtt.json)
+
+```json
+{"topic":"lab/device1","host":"127.0.0.1","port":1883,"max_age_seconds":10}
+```
+
+```bash
+uv run --with paho-mqtt==2.1.0 python edge_component/main.py --local --model-dir ./model --source mqtt --source-config mqtt.json --interval 1
+```
+
+### Modbus TCP (modbus.json)
+
+```json
+{"host":"127.0.0.1","port":1502,"device_id":1,"address":0,"count":2,
+ "registers":[{"name":"supply_voltage_v","offset":0,"scale":0.01},
+              {"name":"motor_temperature_c","offset":1,"signed":true,"scale":0.1}]}
+```
+
+```bash
+uv run --with pymodbus==3.11.4 python edge_component/main.py --local --model-dir ./model --source modbus --source-config modbus.json --interval 1
+```
+
+### OPC UA (opcua.json)
+
+```json
+{"endpoint":"opc.tcp://127.0.0.1:4840/pdm/",
+ "nodes":{"supply_voltage_v":"ns=2;s=Voltage","motor_temperature_c":"ns=2;s=Temperature"}}
+```
+
+```bash
+uv run --with asyncua==1.1.8 python edge_component/main.py --local --model-dir ./model --source opcua --source-config opcua.json --interval 1
+```
+
+The older MQTT flags and Modbus/OPC UA config aliases remain accepted, but
+cannot be mixed with --source-config. Unknown JSON keys, duplicate keys,
+nonfinite constants, and mismatched flags fail before model loading. The
+interval controls polling for Modbus/OPC UA and read timeout for MQTT, not
+an MQTT rate limit. See the protocol modules for their full validation.
+Use --sensor-monitoring-config independently of source selection.
+
+All live endpoints are loopback-only lab examples. Modbus and OPC UA are
+read-only. Modbus uses one fixed FC04 block; OPC UA rejects entire non-Good
+snapshots; MQTT can represent omitted channels. Receipt timing is not
+physical acquisition timing. No remote authentication, throughput, physical
+hardware, trained-model accuracy or Greengrass live-source deployment is
+qualified by this integration. Do not expose the unauthenticated test
+services to a network.

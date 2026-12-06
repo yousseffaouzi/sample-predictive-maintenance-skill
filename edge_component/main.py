@@ -203,6 +203,13 @@ def main():
     parser.add_argument("--model-dir", type=Path, help="Path to model directory")
     parser.add_argument("--source", type=str, default="csv", help="Sensor source type (default: csv)")
     parser.add_argument("--csv-path", type=Path, help="Path to sensor CSV (for csv source)")
+    parser.add_argument("--source-config", type=Path, help="JSON configuration for a local live source")
+    parser.add_argument("--mqtt-topic", help="Exact local MQTT sensor topic (legacy CLI form)")
+    parser.add_argument("--mqtt-host", choices=["127.0.0.1", "::1"])
+    parser.add_argument("--mqtt-port", type=int)
+    parser.add_argument("--mqtt-max-age", type=float)
+    parser.add_argument("--modbus-config", type=Path, help="Alias for --source-config with Modbus")
+    parser.add_argument("--opcua-config", type=Path, help="Alias for --source-config with OPC UA")
     parser.add_argument("--interval", type=float, default=60.0, help="Seconds between readings")
     parser.add_argument("--sensor-monitoring-config", type=Path,
                         help="Optional local JSON sensor monitoring configuration")
@@ -216,7 +223,10 @@ def main():
     base = Path(os.getenv("COMPONENT_DIR", Path(__file__).parent))
     model_dir = args.model_dir or base / "model"
 
-    sensor_source = _build_source(args.source, args, base)
+    try:
+        sensor_source = _build_source(args.source, args, base)
+    except (ValueError, TypeError, OverflowError, OSError) as exc:
+        parser.error(str(exc))
 
     component = EdgeInferenceComponent(
         model_dir=model_dir,
@@ -237,14 +247,41 @@ def main():
 
 
 def _build_source(source_type: str, args, base: Path) -> SensorSource:
+    from sensor_sources.config import PROTOCOLS, build_local_source, load_source_config
+
+    generic = getattr(args, "source_config", None)
+    aliases = {name: getattr(args, f"{name}_config", None) for name in ("modbus", "opcua")}
+    mqtt_fields = {key: getattr(args, attr, None) for key, attr in (
+        ("topic", "mqtt_topic"), ("host", "mqtt_host"), ("port", "mqtt_port"),
+        ("max_age_seconds", "mqtt_max_age"),
+    )}
+    mqtt_fields = {key: value for key, value in mqtt_fields.items() if value is not None}
+    if any(value is not None for name, value in aliases.items() if name != source_type):
+        raise ValueError("configuration flag does not match selected source")
+    if source_type != "mqtt" and mqtt_fields:
+        raise ValueError("MQTT flags require --source mqtt")
     if source_type == "csv":
+        if generic is not None:
+            raise ValueError("--source-config requires a local live source")
         csv_path = args.csv_path or _find_sensor_csv(base / "data")
         return CsvReplaySource(csv_path=csv_path, interval=args.interval)
+    if source_type not in PROTOCOLS:
+        raise ValueError(f"Unknown sensor source: {source_type}. Available: csv, mqtt, modbus, opcua.")
+    if not getattr(args, "local", False):
+        raise ValueError("live protocols require --local")
+    if getattr(args, "csv_path", None) is not None:
+        raise ValueError("--csv-path requires --source csv")
+    alias = aliases.get(source_type)
+    if generic is not None and (alias is not None or mqtt_fields):
+        raise ValueError("use one source configuration method")
+    path = generic if generic is not None else alias
+    if path is not None:
+        config = load_source_config(path)
+    elif source_type == "mqtt" and mqtt_fields:
+        config = mqtt_fields
     else:
-        raise ValueError(
-            f"Unknown sensor source: {source_type}. "
-            f"Available: csv. See README.md for how to add custom sources."
-        )
+        raise ValueError("live source configuration required")
+    return build_local_source(source_type, config, args.interval)
 
 
 def _find_sensor_csv(data_dir: Path) -> Path:
