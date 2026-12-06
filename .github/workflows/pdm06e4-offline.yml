@@ -1,0 +1,50 @@
+name: PDM06E4 offline cloud delivery kit qualification
+on:
+  push:
+    branches: [ci/pdm06e4-cloud-evidence-offline]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  offline:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      AWS_EC2_METADATA_DISABLED: "true"
+      OMP_NUM_THREADS: "2"
+      OPENBLAS_NUM_THREADS: "2"
+      MKL_NUM_THREADS: "2"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.9.5"
+      - name: Verify immutable candidate unchanged
+        run: git diff --exit-code bc3268ba76cb02f77b8115e5eb57667645958420 HEAD -- pdm edge_component examples tests pyproject.toml uv.lock
+      - name: Install locked training and edge environment
+        run: |
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends libgomp1 iproute2
+          uv sync --frozen --extra serve --extra edge
+      - name: Train actual native models
+        run: uv run --frozen --extra serve --extra edge python -m examples.industrial_fleet.train_models --output ./pdm06e4-models --time-limit 60
+      - name: Qualify native package preparation and simulated receipt verification with no network
+        run: |
+          sudo unshare --net -- bash -c '
+            set -euo pipefail
+            ip link set lo up
+            test "$(ip -o link show | wc -l)" -eq 1
+            exec runuser -u "$1" -- env -i HOME="$2" PATH="$3" AWS_EC2_METADATA_DISABLED=true OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2 MKL_NUM_THREADS=2 UV_OFFLINE=1 "$4" run --offline --frozen --extra serve --extra edge python scripts/qualify_pdm06e4_offline.py --models ./pdm06e4-models --output ./pdm06e4-evidence
+          ' -- "$(id -un)" "$HOME" "$PATH" "$(command -v uv)"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pdm06e4-offline-evidence
+          path: |
+            pdm06e4-evidence/offline-qualification.json
+            pdm06e4-evidence/*/plan.json
+            pdm06e4-evidence/*/package/manifest.json
+            pdm06e4-evidence/*/*-example.json
+            pdm06e4-models/training-report.json
+          if-no-files-found: warn
