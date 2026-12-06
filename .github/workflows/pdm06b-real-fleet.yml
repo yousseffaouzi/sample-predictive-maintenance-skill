@@ -1,0 +1,34 @@
+name: PDM06B real fleet MQTT qualification
+on:
+  push:
+    branches: [ci/pdm06b-real-fleet-validation]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  fleet:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.9.5"
+      - name: Verify candidate unchanged
+        run: git diff --exit-code debfbbad9d2ee035dc975ec1a3bb00a4261c2c7b HEAD -- edge_component examples tests
+      - name: Install local broker and runtime libraries
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends mosquitto mosquitto-clients libgomp1
+      - name: Install locked project
+        run: uv sync --frozen --extra serve
+      - name: Real fleet MQTT isolation benchmark
+        run: |
+          set -o pipefail
+          uv run --frozen --extra serve --with paho-mqtt==2.1.0 python scripts/qualify_pdm06b_fleet.py | tee pdm06b-report.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pdm06b-report
+          path: pdm06b-report.json
+          if-no-files-found: warn
