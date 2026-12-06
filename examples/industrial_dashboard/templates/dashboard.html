@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PDM | Industrial monitoring evidence</title>
+<style>
+:root{font-family:system-ui,sans-serif;color:#1b3040;background:#f1f5f7;line-height:1.5}
+*{box-sizing:border-box}body{margin:0}header{background:#102c3b;color:#fff;padding:24px max(20px,calc((100% - 1120px)/2))}
+h1,h2,h3,p{margin:0 0 10px}h1{font-size:1.8rem}h2{font-size:1.15rem}h3{font-size:.95rem}
+header p{color:#c0d4dc}main{max-width:1160px;margin:auto;padding:24px 20px 40px}
+.note{padding:12px 16px;border-left:4px solid #be7822;background:#fff4de;color:#624009;margin-bottom:18px}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:16px 0}
+.two{grid-template-columns:repeat(2,minmax(0,1fr))}.card{border:1px solid #dce5e8;border-radius:12px;background:white;padding:18px;min-width:0}
+.stat{font-size:1.7rem;font-weight:700;color:#0d6270}.muted{color:#536773;font-size:.88rem}
+form{display:flex;gap:14px;flex-wrap:wrap;align-items:end}label{display:block;font-size:.85rem;font-weight:650}
+select,input,button{font:inherit;border:1px solid #aabdc5;border-radius:6px;padding:9px;background:white;color:#173344}
+button{background:#126b77;color:white;border-color:#126b77;font-weight:600;cursor:pointer}
+a{color:#126b77}nav{display:flex;gap:15px;margin-top:10px}svg{width:100%;height:auto;display:block}
+table{border-collapse:collapse;width:100%;font-size:.9rem}td,th{text-align:left;padding:9px 6px;border-bottom:1px solid #e2eaed;overflow-wrap:anywhere}
+th{color:#536773}.number{text-align:right}.pill{font-size:.8rem;display:inline-block;padding:3px 8px;background:#edf3f5;border-radius:5px;color:#214755}
+footer{color:#536773;font-size:.85rem;margin-top:20px} .section{margin:16px 0}
+@media(max-width:780px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.two{grid-template-columns:1fr}}
+@media(max-width:420px){.grid{grid-template-columns:1fr}main{padding:12px}.card{padding:12px}}
+</style></head><body>
+<header><div class="muted" style="color:#a7cad4">AWS SAMPLE PROJECT / LOCAL DEMONSTRATOR</div>
+<h1>Industrial monitoring evidence</h1><p>Recorded synthetic qualification · not a live connection</p></header>
+<main>
+<div class="note"><strong>Synthetic experiment only.</strong> Stress classification describes simulated present overload/thermal stress, not future machine failure. Sensor diagnostics and ML predictions are separate. No physical or production readiness claim.</div>
+<section class="grid" aria-label="Recorded run totals">
+<div class="card"><div class="muted">Model/device runs</div><div class="stat">{{ summary.model_device_runs }}</div></div>
+<div class="card"><div class="muted">Received readings</div><div class="stat">{{ summary.received }}</div></div>
+<div class="card"><div class="muted">Prediction parity</div><div class="stat">{{ summary.prediction_parity }}</div></div>
+<div class="card"><div class="muted">Native health reports</div><div class="stat">{{ summary.native_health_reports }}</div></div>
+</section>
+<section class="card"><h2>Inspect a recorded run</h2>
+<form method="get">
+<div><label for="device">Device</label><select id="device" name="device">{% for d in devices %}<option value="{{ d }}"{% if d==device %} selected{% endif %}>{{ d }}</option>{% endfor %}</select></div>
+<div><label for="model">Model</label><select id="model" name="model">{% for k in models %}<option value="{{ k }}"{% if k==kind %} selected{% endif %}>{{ kinds[k][0] }}</option>{% endfor %}</select></div>
+<div><label for="sample">Sample index (0–{{ case.samples-1 }})</label><input id="sample" name="sample" type="number" min="0" max="{{ case.samples-1 }}" value="{{ sample }}" required></div>
+<button type="submit">Inspect</button></form>
+<nav>{% if sample>0 %}<a href="{{ url_for('dashboard',device=device,model=kind,sample=sample-1) }}">Previous sample</a>{% endif %}{% if sample+1<case.samples %}<a href="{{ url_for('dashboard',device=device,model=kind,sample=sample+1) }}">Next sample</a>{% endif %}</nav></section>
+<section class="card section"><h2>{{ device }} · {{ kinds[kind][0] }}</h2>
+<p class="muted">Recorded model score · orange bands indicate synthetic ground truth · dashed line is the saved threshold</p>
+<svg viewBox="0 0 740 230" role="img" aria-label="Recorded model score timeline with threshold and stress labels">
+{% for lo,w in plot.bands %}<rect x="{{ lo }}" y="25" width="{{ w }}" height="165" fill="#f7d8ad"/>{% endfor %}
+{% for v,y in plot.ticks %}<line x1="42" y1="{{ y }}" x2="702" y2="{{ y }}" stroke="#dce5e8"/><text x="34" y="{{ y+4 }}" text-anchor="end" font-size="11" fill="#536773">{{ v }}</text>{% endfor %}
+<line x1="42" y1="{{ plot.threshold_y }}" x2="702" y2="{{ plot.threshold_y }}" stroke="#8a5420" stroke-dasharray="5 4"/>
+<polyline points="{{ plot.points }}" fill="none" stroke="#087c8b" stroke-width="2.5" stroke-linejoin="round"/>
+<line x1="{{ 42+sample*660/([1,case.samples-1]|max) }}" y1="25" x2="{{ 42+sample*660/([1,case.samples-1]|max) }}" y2="190" stroke="#263c4a" stroke-width="1.2"/>
+<text x="42" y="211" font-size="11" fill="#536773">0</text><text x="702" y="211" text-anchor="end" font-size="11" fill="#536773">{{ case.samples-1 }}</text>
+<text x="372" y="226" text-anchor="middle" font-size="11" fill="#536773">Sample index (not elapsed time)</text></svg>
+<div class="grid two"><div><h3>ML result at sample {{ sample }}</h3><div class="stat">{{ "%.4f"|format(selected[score]) }}</div><span class="pill">{{ "Flagged" if selected[flag] else "Not flagged" }}</span></div>
+<div><h3>Synthetic ground truth</h3><div class="stat">{{ "Stress" if case.labels[sample] else "Normal" }}</div><p class="muted">Separate evaluation label, not a model input.</p></div></div></section>
+<section class="grid two">
+<div class="card"><h2>Electronic sensor diagnostics</h2>
+{% if native %}<p class="muted">Native report at sample {{ sample }} · {{ native.window_samples }} window samples</p>
+<table><thead><tr><th>Diagnostic / channel</th><th>Recorded status</th></tr></thead><tbody>
+{% for family,title in families.items() %}{% for row in native.diagnostics[family] %}<tr><td>{{ title }}<br><span class="muted">{{ row.get('feature',row.get('rule','')) }}</span></td><td><span class="pill">{{ row.status|replace('_',' ') }}</span></td></tr>{% else %}<tr><td>{{ title }}</td><td>Not evaluated</td></tr>{% endfor %}{% endfor %}
+</tbody></table><details><summary>Native diagnostic evidence</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere;font-size:.75rem">{{ native.diagnostics|tojson(indent=2) }}</pre></details>
+{% elif has_health %}<p>Not reported at this sample (warm-up or report cadence). No health conclusion.</p>
+{% else %}<p>Native detail sidecar not supplied. {{ case.health_reports }} reports recorded; individual statuses unavailable.</p>{% endif %}
+</div><div class="card"><h2>Model evaluation</h2><p class="muted">Held-out synthetic observations vs recorded live fixture</p>
+<table><thead><tr><th>Metric</th><th class="number">Held-out</th><th class="number">Live</th></tr></thead><tbody>
+{% for key,name in [('samples','Samples'),('tp','True positives'),('tn','True negatives'),('fp','False positives'),('fn','False negatives'),('precision','Precision'),('recall','Recall'),('f1','F1'),('roc_auc','ROC-AUC'),('average_precision','Average precision'),('false_positive_rate','False-positive rate')] %}<tr><td>{{ name }}</td>{% for m in [metric,live] %}<td class="number">{{ m[key] if key in ['samples','tp','tn','fp','fn'] else "%.2f%%"|format(m[key]*100) }}</td>{% endfor %}</tr>{% endfor %}
+</tbody></table></div></section>
+<section class="card"><h2>Held-out results by equipment</h2><table><thead><tr><th>Equipment</th><th class="number">F1</th><th class="number">False positives</th><th class="number">Missed stress</th></tr></thead><tbody>
+{% for name,m in equipment_metrics|dictsort %}<tr><td>{{ name }}</td><td class="number">{{ "%.2f%%"|format(m.f1*100) }}</td><td class="number">{{ m.fp }}</td><td class="number">{{ m.fn }}</td></tr>{% endfor %}
+</tbody></table></section><footer>Local read-only evidence viewer · no AWS calls · no control actions · no external assets. Reloading the browser does not acquire new telemetry. Restart the viewer to load another recording.</footer>
+</main></body></html>
