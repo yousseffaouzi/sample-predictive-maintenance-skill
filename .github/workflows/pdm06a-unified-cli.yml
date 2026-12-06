@@ -1,0 +1,36 @@
+name: PDM06A unified CLI runtime requalification
+on:
+  push:
+    branches: [ci/pdm06a-unified-cli-validation]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.9.5"
+      - name: Verify candidate and previously qualified modules
+        run: |
+          git diff --exit-code 3aab4225a2c8ff80a9ab485ce2c072e5037e907e HEAD -- edge_component examples tests
+          git diff --exit-code 25b025849b15a178d43564d41c23333ac5545b4f HEAD -- edge_component/sensor_sources/mqtt_source.py edge_component/sensor_sources/modbus_tcp.py edge_component/sensor_sources/opcua_source.py examples/mqtt_telemetry_simulator scripts/qualify_pdm04c_mqtt.py scripts/qualify_pdm05c_protocols.py
+      - name: Install local protocol services
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends mosquitto mosquitto-clients libgomp1
+      - name: Install locked project
+        run: uv sync --frozen --extra serve
+      - name: Unified CLI runtime benchmark
+        run: |
+          set -o pipefail
+          uv run --frozen --extra serve --with paho-mqtt==2.1.0 --with pymodbus==3.11.4 --with asyncua==1.1.8 python scripts/qualify_pdm06a_cli.py | tee pdm06a-report.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pdm06a-report
+          path: pdm06a-report.json
+          if-no-files-found: warn
