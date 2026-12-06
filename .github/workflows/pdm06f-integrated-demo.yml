@@ -27,13 +27,17 @@ jobs:
         run: |
           sudo apt-get update && sudo apt-get install -y --no-install-recommends mosquitto iproute2 libgomp1
           uv run --frozen --extra serve --with paho-mqtt==2.1.0 python -c 'import paho.mqtt.client, autogluon.tabular, flask'
+      - name: Verify prepared cache supports the offline runtime
+        run: |
+          test -d "$UV_CACHE_DIR"
+          uv run --offline --frozen --extra serve --with paho-mqtt==2.1.0 python -c 'import paho.mqtt.client, autogluon.tabular, flask'
       - name: Run and verify fresh demonstration with external network disabled
         run: |
           sudo unshare --net -- bash -c '
             set -euo pipefail
             ip link set lo up
             test "$(ip -o link show | wc -l)" -eq 1
-            exec runuser -u "$1" -- env -i HOME="$2" PATH="$3" AWS_EC2_METADATA_DISABLED=true OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2 MKL_NUM_THREADS=2 UV_OFFLINE=1 "$4" run --offline --frozen --extra serve --with paho-mqtt==2.1.0 bash -c "
+            exec runuser -u "$1" -- env -i HOME="$2" PATH="$3" AWS_EC2_METADATA_DISABLED=true OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2 MKL_NUM_THREADS=2 UV_OFFLINE=1 UV_CACHE_DIR="$5" "$4" run --offline --frozen --extra serve --with paho-mqtt==2.1.0 bash -c "
               set -euo pipefail
               python -m examples.industrial_demo.run run --output ./pdm-demo
               python -m examples.industrial_demo.run verify --output ./pdm-demo
@@ -47,7 +51,7 @@ jobs:
               python -m examples.industrial_demo.run verify --output ./pdm-demo
               echo PASS_INTEGRATED_DEMO_AND_TAMPER_GATE
             "
-          ' -- "$(id -un)" "$HOME" "$PATH" "$(command -v uv)"
+          ' -- "$(id -un)" "$HOME" "$PATH" "$(command -v uv)" "$UV_CACHE_DIR"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
