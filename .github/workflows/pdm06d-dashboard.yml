@@ -1,0 +1,37 @@
+name: PDM06D recorded dashboard qualification
+on:
+  push:
+    branches: [ci/pdm06d-recorded-dashboard-validation]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  dashboard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.9.5"
+      - name: Verify dashboard candidate unchanged
+        run: git diff --exit-code 41a61897616255e0c30c6a681c7f7cfbb1f9b75d HEAD -- pdm edge_component examples tests pyproject.toml uv.lock
+      - name: Install locked project
+        run: uv sync --frozen --extra serve
+      - name: Install disposable Chromium
+        run: uv run --frozen --extra serve --with playwright==1.51.0 python -m playwright install --with-deps chromium
+      - name: Real HTTP and browser qualification
+        run: uv run --frozen --extra serve --with playwright==1.51.0 python scripts/qualify_pdm06d_dashboard.py --report fixtures/pdm06d/pdm06c-live-report.json --health fixtures/pdm06d/native-health.json --output pdm06d-evidence
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pdm06d-dashboard-evidence
+          path: pdm06d-evidence/
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pdm06d-recorded-inputs
+          path: fixtures/pdm06d/

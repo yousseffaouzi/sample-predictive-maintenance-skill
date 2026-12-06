@@ -1,0 +1,1025 @@
+{
+  "schema_version": 1,
+  "origin": "synthetic",
+  "summary": {
+    "model_device_runs": 8,
+    "received": 128,
+    "prediction_parity": 128,
+    "native_health_reports": 96,
+    "reload_parity_samples": 1280
+  },
+  "synthetic_sanity_checks": {
+    "classifier_f1_at_least_0_70": true,
+    "anomaly_roc_auc_at_least_0_75": true
+  },
+  "held_out_training_report": {
+    "schema_version": 1,
+    "origin": "synthetic",
+    "label": "label_synthetic_stress",
+    "label_meaning": "present simulated overload/thermal stress, not future failure",
+    "split": {
+      "train_samples": 2880,
+      "test_samples": 640,
+      "train_positive": 1080,
+      "test_positive": 244,
+      "train_devices": [
+        "compressor-train-1",
+        "compressor-train-2",
+        "compressor-train-3",
+        "conveyor-train-1",
+        "conveyor-train-2",
+        "conveyor-train-3",
+        "motor-train-1",
+        "motor-train-2",
+        "motor-train-3",
+        "pump-train-1",
+        "pump-train-2",
+        "pump-train-3"
+      ],
+      "test_devices": [
+        "compressor-test-01",
+        "conveyor-test-01",
+        "motor-test-01",
+        "pump-test-01"
+      ],
+      "train_seeds": [
+        101,
+        102,
+        103
+      ],
+      "test_seeds": [
+        201,
+        202
+      ],
+      "device_and_seed_disjoint": true,
+      "exact_feature_overlap": 0
+    },
+    "models": {
+      "anomaly_detection": {
+        "metrics": {
+          "overall": {
+            "samples": 640,
+            "tp": 179,
+            "tn": 366,
+            "fp": 30,
+            "fn": 65,
+            "precision": 0.8564593301435407,
+            "recall": 0.7336065573770492,
+            "f1": 0.7902869757174393,
+            "false_positive_rate": 0.07575757575757576,
+            "roc_auc": 0.9564497433349892,
+            "average_precision": 0.9248969454773258
+          },
+          "by_equipment": {
+            "compressor": {
+              "samples": 160,
+              "tp": 61,
+              "tn": 75,
+              "fp": 24,
+              "fn": 0,
+              "precision": 0.7176470588235294,
+              "recall": 1,
+              "f1": 0.8356164383561644,
+              "false_positive_rate": 0.24242424242424243,
+              "roc_auc": 1,
+              "average_precision": 1
+            },
+            "conveyor": {
+              "samples": 160,
+              "tp": 35,
+              "tn": 93,
+              "fp": 6,
+              "fn": 26,
+              "precision": 0.8536585365853658,
+              "recall": 0.5737704918032787,
+              "f1": 0.6862745098039216,
+              "false_positive_rate": 0.06060606060606061,
+              "roc_auc": 0.93210796489485,
+              "average_precision": 0.8737836922002183
+            },
+            "motor": {
+              "samples": 160,
+              "tp": 35,
+              "tn": 99,
+              "fp": 0,
+              "fn": 26,
+              "precision": 1,
+              "recall": 0.5737704918032787,
+              "f1": 0.7291666666666666,
+              "false_positive_rate": 0,
+              "roc_auc": 0.9990064580228515,
+              "average_precision": 0.9983771037231417
+            },
+            "pump": {
+              "samples": 160,
+              "tp": 48,
+              "tn": 99,
+              "fp": 0,
+              "fn": 13,
+              "precision": 1,
+              "recall": 0.7868852459016393,
+              "f1": 0.8807339449541285,
+              "false_positive_rate": 0,
+              "roc_auc": 1,
+              "average_precision": 1.0000000000000002
+            }
+          }
+        },
+        "native_training_metrics": {
+          "threshold": 0.5617151234064903,
+          "train_anomaly_rate": 0.05,
+          "test_anomaly_rate": 0.3265625
+        },
+        "reload_parity_samples": 640,
+        "features": [
+          "supply_voltage_v",
+          "motor_current_a",
+          "electrical_power_w",
+          "motor_temperature_c",
+          "rot_speed_rpm"
+        ],
+        "threshold": 0.5617151234064903
+      },
+      "multilabel": {
+        "metrics": {
+          "overall": {
+            "samples": 640,
+            "tp": 244,
+            "tn": 396,
+            "fp": 0,
+            "fn": 0,
+            "precision": 1,
+            "recall": 1,
+            "f1": 1,
+            "false_positive_rate": 0,
+            "roc_auc": 1,
+            "average_precision": 1
+          },
+          "by_equipment": {
+            "compressor": {
+              "samples": 160,
+              "tp": 61,
+              "tn": 99,
+              "fp": 0,
+              "fn": 0,
+              "precision": 1,
+              "recall": 1,
+              "f1": 1,
+              "false_positive_rate": 0,
+              "roc_auc": 1,
+              "average_precision": 1
+            },
+            "conveyor": {
+              "samples": 160,
+              "tp": 61,
+              "tn": 99,
+              "fp": 0,
+              "fn": 0,
+              "precision": 1,
+              "recall": 1,
+              "f1": 1,
+              "false_positive_rate": 0,
+              "roc_auc": 1,
+              "average_precision": 1
+            },
+            "motor": {
+              "samples": 160,
+              "tp": 61,
+              "tn": 99,
+              "fp": 0,
+              "fn": 0,
+              "precision": 1,
+              "recall": 1,
+              "f1": 1,
+              "false_positive_rate": 0,
+              "roc_auc": 1,
+              "average_precision": 1
+            },
+            "pump": {
+              "samples": 160,
+              "tp": 61,
+              "tn": 99,
+              "fp": 0,
+              "fn": 0,
+              "precision": 1,
+              "recall": 1,
+              "f1": 1,
+              "false_positive_rate": 0,
+              "roc_auc": 1,
+              "average_precision": 1
+            }
+          }
+        },
+        "native_training_metrics": {
+          "mean_f1": 1,
+          "median_f1": 1,
+          "mean_roc_auc": 1,
+          "median_roc_auc": 1,
+          "mean_average_precision": 1,
+          "median_average_precision": 1,
+          "quality_gate": {
+            "passed": true,
+            "labels_passed": 1,
+            "labels_scored": 1,
+            "reason": "1/1 labels pass their gate (need at least half)"
+          },
+          "per_label": {
+            "label_synthetic_stress": {
+              "f1": 1,
+              "precision": 1,
+              "recall": 1,
+              "roc_auc": 1,
+              "average_precision": 1,
+              "threshold": 0.5,
+              "decision_threshold": 0.5,
+              "optimization_priority": "balanced",
+              "eval_metric": "f1",
+              "smote_applied": false,
+              "quality_gate": {
+                "passed": true,
+                "criterion": "f1",
+                "positive_rate": 0.375,
+                "reason": "F1=1.0000 ≥ 0.50 (positive rate 37.50%)"
+              }
+            }
+          }
+        },
+        "reload_parity_samples": 640,
+        "features": [
+          "supply_voltage_v",
+          "motor_current_a",
+          "electrical_power_w",
+          "motor_temperature_c",
+          "rot_speed_rpm"
+        ],
+        "threshold": 0.5
+      }
+    }
+  },
+  "live_metrics": {
+    "anomaly_detection": {
+      "samples": 64,
+      "tp": 24,
+      "tn": 35,
+      "fp": 5,
+      "fn": 0,
+      "precision": 0.8275862068965517,
+      "recall": 1,
+      "f1": 0.9056603773584906,
+      "false_positive_rate": 0.125,
+      "roc_auc": 0.9885416666666667,
+      "average_precision": 0.9764835062003673
+    },
+    "multilabel": {
+      "samples": 64,
+      "tp": 24,
+      "tn": 40,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "false_positive_rate": 0,
+      "roc_auc": 1,
+      "average_precision": 0.9999999999999999
+    }
+  },
+  "cases": [
+    {
+      "device_id": "motor-01",
+      "equipment": "motor",
+      "formulation": "anomaly_detection",
+      "samples": 16,
+      "prediction_parity": 16,
+      "health_reports": 12,
+      "labels": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "predictions": [
+        {
+          "anomaly_score": 0.4733161732134084,
+          "is_anomaly": 0
+        },
+        {
+          "anomaly_score": 0.4701060110895462,
+          "is_anomaly": 0
+        },
+        {
+          "anomaly_score": 0.4696738879095055,
+          "is_anomaly": 0
+        },
+        {
+          "anomaly_score": 0.5003739023468117,
+          "is_anomaly": 0
+        },
+        {
+          "anomaly_score": 0.5159422503687952,
+          "is_anomaly": 0
+        },
+        {
+          "anomaly_score": 0.6208944151337933,
+          "is_anomaly": 1
+        },
+        {
+          "anomaly_score": 0.6331694399000188,
+          "is_anomaly": 1
+        },
+        {
+          "anomaly_score": 0.5864787497298206,
+          "is_anomaly": 1
+        },
+        {
+          "anomaly_score": 0.5991285778974642,
+          "is_anomaly": 1
+        },
+        {
+          "anomaly_score": 0.5841327728196114,
+          "is_anomaly": 1
+        },
+        {
+          "anomaly_score": 0.5773325813792867,
+          "is_anomaly": 1
+        },
+        {
+          "anomaly_score": 0.5094496365621031,
+          "is_anomaly": 0
+        },
+        {
+          "anomaly_score": 0.49958873187739616,
+          "is_anomaly": 0
+        },
+        {
+          "anomaly_score": 0.48448978676273374,
+          "is_anomaly": 0
+        },
+        {
+          "anomaly_score": 0.4786937287269711,
+          "is_anomaly": 0
+        },
+        {
+          "anomaly_score": 0.48572501900329773,
+          "is_anomaly": 0
+        }
+      ]
+    },
+    {
+      "device_id": "pump-01",
+      "equipment": "pump",
+      "formulation": "anomaly_detection",
+      "samples": 16,
+      "prediction_parity": 16,
+      "health_reports": 12,
+      "labels": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "predictions": [
+        {
+          "anomaly_score": 0.4547051956267316,
+          "is_anomaly": 0
+        },
+        {
+          "anomaly_score": 0.4632528717963759,
+          "is_anomaly": 0
+        },
+        {
+          "anomaly_score": 0.48422200682660316,
+          "is_anomaly": 0
+        },
+        {
+          "anomaly_score": 0.5106778683582319,
+          "is_anomaly": 0
+        },
+        {
+          "anomaly_score": 0.5320054534075946,
+          "is_anomaly": 0
+        },
+        {
+          "anomaly_score": 0.6307760491565089,
+          "is_anomaly": 1
+        },
+        {
+          "anomaly_score": 0.6303494190560931,
+          "is_anomaly": 1
+        },
+        {
+          "anomaly_score": 0.6229391483111832,
+          "is_anomaly": 1
+        },
+        {
+          "anomaly_score": 0.6262572077357901,
+          "is_anomaly": 1
+        },
+        {
+          "anomaly_score": 0.6170901637917906,
+          "is_anomaly": 1
+        },
+        {
+          "anomaly_score": 0.6033326023712778,
+          "is_anomaly": 1
+        },
+        {
+          "anomaly_score": 0.4748627025833401,
+          "is_anomaly": 0
+        },
+        {
+          "anomaly_score": 0.4759887292499353,
+          "is_anomaly": 0
+        },
+        {
+          "anomaly_score": 0.47036080987892903,
+          "is_anomaly": 0
+        },
+        {
+          "anomaly_score": 0.4881140070808523,
+          "is_anomaly": 0
+        },
+        {
+          "anomaly_score": 0.5018915821226624,
+          "is_anomaly": 0
+        }
+      ]
+    },
+    {
+      "device_id": "compressor-01",
+      "equipment": "compressor",
+      "formulation": "anomaly_detection",
+      "samples": 16,
+      "prediction_parity": 16,
+      "health_reports": 12,
+      "labels": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "predictions": [
+        {
+          "anomaly_score": 0.5101247217825988,
+          "is_anomaly": 0
+        },
+        {
+          "anomaly_score": 0.5129471725672132,
+          "is_anomaly": 0
+        },
+        {
+          "anomaly_score": 0.5333998228114629,
+          "is_anomaly": 0
+        },
+        {
+          "anomaly_score": 0.574981592052457,
+          "is_anomaly": 1
+        },
+        {
+          "anomaly_score": 0.6102102353569909,
+          "is_anomaly": 1
+        },
+        {
+          "anomaly_score": 0.6383071417820187,
+          "is_anomaly": 1
+        },
+        {
+          "anomaly_score": 0.6423587105518572,
+          "is_anomaly": 1
+        },
+        {
+          "anomaly_score": 0.6423587105518572,
+          "is_anomaly": 1
+        },
+        {
+          "anomaly_score": 0.64091388938125,
+          "is_anomaly": 1
+        },
+        {
+          "anomaly_score": 0.6333522552728038,
+          "is_anomaly": 1
+        },
+        {
+          "anomaly_score": 0.6240229418932731,
+          "is_anomaly": 1
+        },
+        {
+          "anomaly_score": 0.5320804611521148,
+          "is_anomaly": 0
+        },
+        {
+          "anomaly_score": 0.5206569353708299,
+          "is_anomaly": 0
+        },
+        {
+          "anomaly_score": 0.5184251540423517,
+          "is_anomaly": 0
+        },
+        {
+          "anomaly_score": 0.5256174770647194,
+          "is_anomaly": 0
+        },
+        {
+          "anomaly_score": 0.5732972876985936,
+          "is_anomaly": 1
+        }
+      ]
+    },
+    {
+      "device_id": "conveyor-01",
+      "equipment": "conveyor",
+      "formulation": "anomaly_detection",
+      "samples": 16,
+      "prediction_parity": 16,
+      "health_reports": 12,
+      "labels": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "predictions": [
+        {
+          "anomaly_score": 0.5053973158536644,
+          "is_anomaly": 0
+        },
+        {
+          "anomaly_score": 0.5033120139395733,
+          "is_anomaly": 0
+        },
+        {
+          "anomaly_score": 0.5221692868492874,
+          "is_anomaly": 0
+        },
+        {
+          "anomaly_score": 0.5414393650966406,
+          "is_anomaly": 0
+        },
+        {
+          "anomaly_score": 0.5687381115690563,
+          "is_anomaly": 1
+        },
+        {
+          "anomaly_score": 0.5988920098442579,
+          "is_anomaly": 1
+        },
+        {
+          "anomaly_score": 0.6100689848079315,
+          "is_anomaly": 1
+        },
+        {
+          "anomaly_score": 0.6067589359896505,
+          "is_anomaly": 1
+        },
+        {
+          "anomaly_score": 0.5881513503814938,
+          "is_anomaly": 1
+        },
+        {
+          "anomaly_score": 0.592463975014983,
+          "is_anomaly": 1
+        },
+        {
+          "anomaly_score": 0.5846039068222594,
+          "is_anomaly": 1
+        },
+        {
+          "anomaly_score": 0.5480906843796581,
+          "is_anomaly": 0
+        },
+        {
+          "anomaly_score": 0.5406270600579052,
+          "is_anomaly": 0
+        },
+        {
+          "anomaly_score": 0.5171257945030725,
+          "is_anomaly": 0
+        },
+        {
+          "anomaly_score": 0.5460971897198931,
+          "is_anomaly": 0
+        },
+        {
+          "anomaly_score": 0.5627067019007539,
+          "is_anomaly": 1
+        }
+      ]
+    },
+    {
+      "device_id": "motor-01",
+      "equipment": "motor",
+      "formulation": "multilabel",
+      "samples": 16,
+      "prediction_parity": 16,
+      "health_reports": 12,
+      "labels": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "predictions": [
+        {
+          "label_synthetic_stress_pred": 0,
+          "label_synthetic_stress_proba": 0.03332766145467758
+        },
+        {
+          "label_synthetic_stress_pred": 0,
+          "label_synthetic_stress_proba": 0.037408918142318726
+        },
+        {
+          "label_synthetic_stress_pred": 0,
+          "label_synthetic_stress_proba": 0.04316471517086029
+        },
+        {
+          "label_synthetic_stress_pred": 0,
+          "label_synthetic_stress_proba": 0.05553600192070007
+        },
+        {
+          "label_synthetic_stress_pred": 0,
+          "label_synthetic_stress_proba": 0.05140097439289093
+        },
+        {
+          "label_synthetic_stress_pred": 1,
+          "label_synthetic_stress_proba": 0.9626868963241577
+        },
+        {
+          "label_synthetic_stress_pred": 1,
+          "label_synthetic_stress_proba": 0.9561387300491333
+        },
+        {
+          "label_synthetic_stress_pred": 1,
+          "label_synthetic_stress_proba": 0.9393545985221863
+        },
+        {
+          "label_synthetic_stress_pred": 1,
+          "label_synthetic_stress_proba": 0.941399097442627
+        },
+        {
+          "label_synthetic_stress_pred": 1,
+          "label_synthetic_stress_proba": 0.9392870664596558
+        },
+        {
+          "label_synthetic_stress_pred": 1,
+          "label_synthetic_stress_proba": 0.92629075050354
+        },
+        {
+          "label_synthetic_stress_pred": 0,
+          "label_synthetic_stress_proba": 0.08797533065080643
+        },
+        {
+          "label_synthetic_stress_pred": 0,
+          "label_synthetic_stress_proba": 0.0745147317647934
+        },
+        {
+          "label_synthetic_stress_pred": 0,
+          "label_synthetic_stress_proba": 0.09888864308595657
+        },
+        {
+          "label_synthetic_stress_pred": 0,
+          "label_synthetic_stress_proba": 0.10842898488044739
+        },
+        {
+          "label_synthetic_stress_pred": 0,
+          "label_synthetic_stress_proba": 0.07930279523134232
+        }
+      ]
+    },
+    {
+      "device_id": "pump-01",
+      "equipment": "pump",
+      "formulation": "multilabel",
+      "samples": 16,
+      "prediction_parity": 16,
+      "health_reports": 12,
+      "labels": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "predictions": [
+        {
+          "label_synthetic_stress_pred": 0,
+          "label_synthetic_stress_proba": 0.02712293341755867
+        },
+        {
+          "label_synthetic_stress_pred": 0,
+          "label_synthetic_stress_proba": 0.029641108587384224
+        },
+        {
+          "label_synthetic_stress_pred": 0,
+          "label_synthetic_stress_proba": 0.0356237031519413
+        },
+        {
+          "label_synthetic_stress_pred": 0,
+          "label_synthetic_stress_proba": 0.03669869527220726
+        },
+        {
+          "label_synthetic_stress_pred": 0,
+          "label_synthetic_stress_proba": 0.03669866919517517
+        },
+        {
+          "label_synthetic_stress_pred": 1,
+          "label_synthetic_stress_proba": 0.9659751653671265
+        },
+        {
+          "label_synthetic_stress_pred": 1,
+          "label_synthetic_stress_proba": 0.9639548063278198
+        },
+        {
+          "label_synthetic_stress_pred": 1,
+          "label_synthetic_stress_proba": 0.9503681063652039
+        },
+        {
+          "label_synthetic_stress_pred": 1,
+          "label_synthetic_stress_proba": 0.9208648800849915
+        },
+        {
+          "label_synthetic_stress_pred": 1,
+          "label_synthetic_stress_proba": 0.896826982498169
+        },
+        {
+          "label_synthetic_stress_pred": 1,
+          "label_synthetic_stress_proba": 0.8857765197753906
+        },
+        {
+          "label_synthetic_stress_pred": 0,
+          "label_synthetic_stress_proba": 0.04992012679576874
+        },
+        {
+          "label_synthetic_stress_pred": 0,
+          "label_synthetic_stress_proba": 0.058628350496292114
+        },
+        {
+          "label_synthetic_stress_pred": 0,
+          "label_synthetic_stress_proba": 0.06051679328083992
+        },
+        {
+          "label_synthetic_stress_pred": 0,
+          "label_synthetic_stress_proba": 0.06559289991855621
+        },
+        {
+          "label_synthetic_stress_pred": 0,
+          "label_synthetic_stress_proba": 0.0651436597108841
+        }
+      ]
+    },
+    {
+      "device_id": "compressor-01",
+      "equipment": "compressor",
+      "formulation": "multilabel",
+      "samples": 16,
+      "prediction_parity": 16,
+      "health_reports": 12,
+      "labels": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "predictions": [
+        {
+          "label_synthetic_stress_pred": 0,
+          "label_synthetic_stress_proba": 0.031967028975486755
+        },
+        {
+          "label_synthetic_stress_pred": 0,
+          "label_synthetic_stress_proba": 0.03645187243819237
+        },
+        {
+          "label_synthetic_stress_pred": 0,
+          "label_synthetic_stress_proba": 0.07112671434879303
+        },
+        {
+          "label_synthetic_stress_pred": 0,
+          "label_synthetic_stress_proba": 0.10530675202608109
+        },
+        {
+          "label_synthetic_stress_pred": 0,
+          "label_synthetic_stress_proba": 0.1336846947669983
+        },
+        {
+          "label_synthetic_stress_pred": 1,
+          "label_synthetic_stress_proba": 0.9442116022109985
+        },
+        {
+          "label_synthetic_stress_pred": 1,
+          "label_synthetic_stress_proba": 0.9447541236877441
+        },
+        {
+          "label_synthetic_stress_pred": 1,
+          "label_synthetic_stress_proba": 0.9410484433174133
+        },
+        {
+          "label_synthetic_stress_pred": 1,
+          "label_synthetic_stress_proba": 0.9355799555778503
+        },
+        {
+          "label_synthetic_stress_pred": 1,
+          "label_synthetic_stress_proba": 0.9322372674942017
+        },
+        {
+          "label_synthetic_stress_pred": 1,
+          "label_synthetic_stress_proba": 0.9356868267059326
+        },
+        {
+          "label_synthetic_stress_pred": 0,
+          "label_synthetic_stress_proba": 0.059927232563495636
+        },
+        {
+          "label_synthetic_stress_pred": 0,
+          "label_synthetic_stress_proba": 0.06690315902233124
+        },
+        {
+          "label_synthetic_stress_pred": 0,
+          "label_synthetic_stress_proba": 0.08644543588161469
+        },
+        {
+          "label_synthetic_stress_pred": 0,
+          "label_synthetic_stress_proba": 0.1166280061006546
+        },
+        {
+          "label_synthetic_stress_pred": 0,
+          "label_synthetic_stress_proba": 0.16479505598545074
+        }
+      ]
+    },
+    {
+      "device_id": "conveyor-01",
+      "equipment": "conveyor",
+      "formulation": "multilabel",
+      "samples": 16,
+      "prediction_parity": 16,
+      "health_reports": 12,
+      "labels": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "predictions": [
+        {
+          "label_synthetic_stress_pred": 0,
+          "label_synthetic_stress_proba": 0.021314198151230812
+        },
+        {
+          "label_synthetic_stress_pred": 0,
+          "label_synthetic_stress_proba": 0.025915684178471565
+        },
+        {
+          "label_synthetic_stress_pred": 0,
+          "label_synthetic_stress_proba": 0.03166458383202553
+        },
+        {
+          "label_synthetic_stress_pred": 0,
+          "label_synthetic_stress_proba": 0.03388599306344986
+        },
+        {
+          "label_synthetic_stress_pred": 0,
+          "label_synthetic_stress_proba": 0.03296815603971481
+        },
+        {
+          "label_synthetic_stress_pred": 1,
+          "label_synthetic_stress_proba": 0.9683170914649963
+        },
+        {
+          "label_synthetic_stress_pred": 1,
+          "label_synthetic_stress_proba": 0.957280158996582
+        },
+        {
+          "label_synthetic_stress_pred": 1,
+          "label_synthetic_stress_proba": 0.9645246863365173
+        },
+        {
+          "label_synthetic_stress_pred": 1,
+          "label_synthetic_stress_proba": 0.9493504762649536
+        },
+        {
+          "label_synthetic_stress_pred": 1,
+          "label_synthetic_stress_proba": 0.9565497040748596
+        },
+        {
+          "label_synthetic_stress_pred": 1,
+          "label_synthetic_stress_proba": 0.9539090991020203
+        },
+        {
+          "label_synthetic_stress_pred": 0,
+          "label_synthetic_stress_proba": 0.047778718173503876
+        },
+        {
+          "label_synthetic_stress_pred": 0,
+          "label_synthetic_stress_proba": 0.06438354402780533
+        },
+        {
+          "label_synthetic_stress_pred": 0,
+          "label_synthetic_stress_proba": 0.07579255849123001
+        },
+        {
+          "label_synthetic_stress_pred": 0,
+          "label_synthetic_stress_proba": 0.12039954960346222
+        },
+        {
+          "label_synthetic_stress_pred": 0,
+          "label_synthetic_stress_proba": 0.07471948117017746
+        }
+      ]
+    }
+  ]
+}

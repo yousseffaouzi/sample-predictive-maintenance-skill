@@ -1,0 +1,8 @@
+{
+  "repository": "yousseffaouzi/sample-predictive-maintenance-skill",
+  "workflow_run": 47594901943,
+  "job_id": 145909489004,
+  "head_sha": "b821b1d727282d5c1f5a1ec0ad924d06d6a1ad0a",
+  "source": "authenticated GitHub Actions job log",
+  "native_health_mapping": "accepted_since_reset - 1, validated 5..16 per case before next PASS marker"
+}
