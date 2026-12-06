@@ -1,8 +1,13 @@
 import copy
 import json
+from pathlib import Path
+import sys
+from unittest.mock import patch
+
 import pytest
 
-from examples.industrial_dashboard.app import create_app,read_json
+with patch.object(sys, "path", [str(Path(__file__).resolve().parents[1]), *sys.path]):
+    from examples.industrial_dashboard.app import create_app,read_json
 
 
 def metric(tp=1,tn=1,fp=0,fn=0):

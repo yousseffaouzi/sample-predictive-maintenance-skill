@@ -17,7 +17,7 @@ jobs:
         with:
           version: "0.9.5"
       - name: Verify dashboard candidate unchanged
-        run: git diff --exit-code 41a61897616255e0c30c6a681c7f7cfbb1f9b75d HEAD -- pdm edge_component examples tests pyproject.toml uv.lock
+        run: git diff --exit-code 4502dc95406a4734391f3e832c5d6105fd1350fa HEAD -- pdm edge_component examples tests pyproject.toml uv.lock
       - name: Install locked project
         run: uv sync --frozen --extra serve
       - name: Install disposable Chromium
